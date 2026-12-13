@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wortreise">
+<meta name="theme-color" content="#14161c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>Wortreise: Learn German</title>
+<style>
+@font-face{font-family:"Pixelify Sans";font-weight:400;font-display:swap;src:url(pixelify-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Pixelify Sans";font-weight:600;font-display:swap;src:url(pixelify-sans-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Pixelify Sans";font-weight:700;font-display:swap;src:url(pixelify-sans-latin-700-normal.woff2) format("woff2")}
+/* VOICE: cosy pixel-art village adventure, friendly teacher tone
+   IDEA: a German Kleindorf you walk through, collecting stamps in a little passport
+   PICTURE: the full-screen tile map with half-timbered houses, river and fountain
+   COLOUR and TYPE: meadow green, parchment panels, timber brown, der/die/das blue/red/green; Pixelify Sans
+   LAYOUT: game fills screen; objective top-left, tools top-right, joystick and A button at bottom */
+:root{--ink:#2a1d14;--paper:#fbf3dc;--paper2:#f1e4bf;--wood:#6b4426;--gold:#f2b33d;--der:#2f6fcf;--die:#d03f3f;--das:#2e9a4f;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#14161c;color:var(--ink);font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.panel{background:var(--paper);border:3px solid var(--ink);border-radius:10px;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 -3px 0 var(--paper2)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="cv" style="position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+#obj{position:absolute;left:12px;top:calc(12px + var(--sat));display:flex;gap:8px;align-items:center;max-width:min(62vw,420px);padding:6px 12px 6px 6px}
+#obj .av{width:40px;height:40px;flex:none;border-radius:8px;background:#7cc3e8;border:2px solid var(--ink);display:grid;place-items:center}
+#obj b{display:block;font-size:16px;font-weight:600;line-height:1.15}
+#obj small{display:block;font-size:13px;opacity:.7}
+#tools{position:absolute;right:12px;top:calc(12px + var(--sat));display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.tb{width:48px;height:48px;display:grid;place-items:center;padding:0}
+.tb svg{width:26px;height:26px}
+#taler{padding:4px 10px;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center}
+#taler i{width:14px;height:14px;border-radius:50%;background:var(--gold);border:2px solid #9a6a12;display:inline-block}
+#act{position:absolute;right:22px;bottom:calc(28px + var(--sab));width:84px;height:84px;border-radius:50%;background:#e4574a;border:4px solid var(--ink);color:#fff;font-weight:700;font-size:13px;box-shadow:0 5px 0 rgba(0,0,0,.4);opacity:.55;transition:opacity .15s,transform .1s}
+#act.on{opacity:1}
+#act:active{transform:translateY(3px)}
+#joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(255,255,255,.22);border:3px solid rgba(255,255,255,.55);display:none;pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px;border-radius:50%;background:#fff;border:3px solid var(--ink)}
+#hint{position:absolute;left:16px;bottom:calc(30px + var(--sab));color:#fff;font-size:13px;opacity:.85;text-shadow:0 2px 0 #000;pointer-events:none;max-width:44vw}
+#toast{position:absolute;left:50%;top:calc(76px + var(--sat));transform:translate(-50%,-20px);opacity:0;transition:.25s;padding:10px 16px;text-align:center;pointer-events:none;min-width:220px}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast .w{font-size:26px;font-weight:700}
+#toast small{display:block;opacity:.75}
+</style>
+<div id="hud">
+  <div id="obj" class="panel"><div class="av"><svg viewBox="0 0 10 10" width="30" height="30" shape-rendering="crispEdges"><rect x="2" y="1" width="6" height="5" fill="#f2c9a0"/><rect x="2" y="1" width="6" height="2" fill="#3a2a1a"/><rect x="3" y="4" width="1" height="1" fill="#2a1d14"/><rect x="6" y="4" width="1" height="1" fill="#2a1d14"/><rect x="2" y="6" width="6" height="4" fill="#3c78c8"/></svg></div><div><span id="lvTag" class="lvtag">A1</span><b id="objDe">…</b><small id="objEn"></small></div></div>
+  <div id="tools">
+    <div id="taler" class="panel"><i></i><span id="talerN">0</span></div>
+    <button class="tb panel" id="bBook" aria-label="Wörterbuch (dictionary)"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="1" y="2" width="10" height="8" fill="#b5482f"/><rect x="2" y="3" width="3" height="6" fill="#fbf3dc"/><rect x="7" y="3" width="3" height="6" fill="#fbf3dc"/><rect x="5" y="2" width="2" height="8" fill="#2a1d14"/></svg></button>
+    <button class="tb panel" id="bPass" aria-label="Reisepass (stamps)"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="2" y="1" width="8" height="10" fill="#7a2a3a"/><rect x="4" y="3" width="4" height="4" fill="#f2b33d"/><rect x="5" y="4" width="2" height="2" fill="#7a2a3a"/><rect x="4" y="8" width="4" height="1" fill="#f2b33d"/></svg></button>
+    <button class="tb panel" id="bMap" aria-label="Karte (map)"><svg viewBox="0 0 12 12" shape-rendering="crispEdges"><rect x="1" y="2" width="10" height="8" fill="#6dbb48"/><rect x="1" y="2" width="3" height="8" fill="#87cf5e"/><rect x="8" y="2" width="3" height="8" fill="#5aa53a"/><rect x="5" y="4" width="2" height="2" fill="#e4574a"/><rect x="1" y="7" width="10" height="1" fill="#3d8ad6"/></svg></button>
+    <button class="tb panel" id="bSnd" aria-label="Ton an/aus (sound)"><svg viewBox="0 0 12 12" shape-rendering="crispEdges" id="sndIco"></svg></button>
+  </div>
+  <div id="joy"><i></i></div>
+  <div id="hint">Ziehen zum Laufen · drag to walk</div>
+  <button id="act" aria-label="Sprechen (talk)">A</button>
+  <div id="toast" class="panel"></div>
+</div>
+
+<style>
+#dlg{position:fixed;left:50%;bottom:calc(14px + var(--sab));transform:translateX(-50%);width:min(94vw,640px);padding:16px 16px 12px;display:none;z-index:5}
+#dlg.open{display:block;animation:pop .18s ease-out}
+@keyframes pop{from{transform:translate(-50%,20px);opacity:0}}
+#dlg .who{position:absolute;top:-16px;left:14px;background:var(--wood);color:#fff;padding:2px 12px;border-radius:6px;border:3px solid var(--ink);font-weight:700;font-size:15px}
+#dlgDe{margin:6px 0 2px;font-size:22px;font-weight:600;line-height:1.25}
+#dlgEn{margin:0 0 8px;font-size:15px;opacity:.65}
+#dlgEn.hide{display:none}
+.row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.btn{min-height:44px;padding:8px 14px;border:3px solid var(--ink);border-radius:8px;background:var(--paper2);font-weight:600;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+.btn.go{background:#5fb54a;color:#fff}
+.btn.sm{min-height:40px;padding:6px 10px;font-size:14px}
+.btn[aria-pressed=true]{background:var(--gold)}
+.words{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;margin:6px 0 10px;max-height:36vh;overflow:auto}
+.wd{text-align:left;padding:6px 8px;border:2px solid var(--ink);border-radius:6px;background:#fff;min-height:44px}
+.wd b{display:block;font-size:16px}
+.wd small{font-size:13px;opacity:.7}
+.der{color:var(--der)}.die{color:var(--die)}.das{color:var(--das)}
+</style>
+<div id="dlg" class="panel" role="dialog" aria-live="polite">
+  <div class="who" id="dlgName"></div>
+  <p id="dlgDe"></p><p id="dlgEn"></p>
+  <div id="dlgExtra"></div>
+  <div class="row" id="dlgRow">
+    <button class="btn sm" id="bSay" aria-label="Anhören (listen)"><svg viewBox="0 0 12 12" width="20" height="20" shape-rendering="crispEdges"><rect x="1" y="4" width="3" height="4" fill="#2a1d14"/><rect x="4" y="2" width="2" height="8" fill="#2a1d14"/><rect x="8" y="3" width="1" height="6" fill="#2a1d14"/><rect x="10" y="2" width="1" height="8" fill="#2a1d14"/></svg></button>
+    <button class="btn sm" id="bEn" aria-pressed="true">EN</button>
+    <button class="btn go" id="bNext">Weiter ▸</button>
+  </div>
+</div>
+
+<style>
+#modal{position:fixed;inset:0;background:rgba(10,12,18,.6);display:none;align-items:center;justify-content:center;z-index:9;padding:calc(16px + var(--sat)) 12px calc(16px + var(--sab))}
+#modal.open{display:flex}
+#mbox{width:min(96vw,560px);max-height:100%;overflow:auto;padding:18px}
+#mbox h2{margin:0 0 4px;font-size:28px;line-height:1.05}
+#mbox .sub{margin:0 0 14px;opacity:.7;font-size:15px}
+.qp{font-size:15px;opacity:.7;margin:0}
+.qw .btn{font-size:18px}.qw{font-size:34px;font-weight:700;margin:6px 0 14px;line-height:1.1;text-wrap:balance}
+.opts{display:grid;gap:8px}
+.opt{min-height:52px;text-align:left;padding:10px 14px;border:3px solid var(--ink);border-radius:8px;background:#fff;font-size:18px;font-weight:600}
+.opt.ok{background:#a9e28f}.opt.no{background:#f3a59b}
+.bar{height:10px;border:2px solid var(--ink);border-radius:6px;background:#fff;margin:0 0 12px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--gold);transition:width .3s}
+.stamps{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:8px 0 14px}
+.slot{aspect-ratio:1;border:2px dashed #b9a676;border-radius:10px;display:grid;place-items:center;text-align:center;padding:6px;font-size:14px;position:relative;background:var(--paper2)}
+.slot.done{border-style:solid;border-color:var(--ink);background:#fff}
+.stamp{width:78%;aspect-ratio:1;border-radius:50%;border:4px double #c0392b;color:#c0392b;display:grid;place-items:center;transform:rotate(-14deg);font-weight:700;font-size:13px;line-height:1.1;padding:4px}
+.title{font-size:clamp(42px,12vw,64px)!important;color:var(--wood);letter-spacing:1px}
+.gend{display:flex;gap:10px;flex-wrap:wrap;font-size:14px;margin:4px 0 12px}
+.list{display:grid;gap:4px;margin:0 0 14px}
+.li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border:2px solid var(--ink);border-radius:6px;background:#fff;text-align:left;min-height:44px}
+.li b{font-size:17px}.li span{opacity:.7;font-size:14px;text-align:right}
+.empty{padding:14px;text-align:center;opacity:.7;border:2px dashed #b9a676;border-radius:8px;margin-bottom:14px}
+</style>
+<div id="modal"><div id="mbox" class="panel"></div></div>
+
+<style>
+.lvtag{display:inline-block;font-size:12px;font-weight:700;background:var(--wood);color:#fff;border-radius:4px;padding:0 6px;margin-bottom:2px}
+.gtw{overflow-x:auto;margin:4px 0 10px}
+.gt{border-collapse:collapse;width:100%;font-size:15px;background:#fff}
+.gt th,.gt td{border:2px solid var(--ink);padding:5px 8px;text-align:left;white-space:nowrap}
+.gt th{background:var(--paper2)}
+.gt tr td:first-child{font-weight:600;color:#6b4426}
+.qw.sent{font-size:24px;line-height:1.3;font-weight:600}
+.gap{display:inline-block;min-width:2.5em;border-bottom:3px solid var(--gold);color:#2e7a3f;text-align:center}
+.qen{margin:-8px 0 12px;opacity:.7;font-size:15px}.qen.big{margin:4px 0 10px;font-size:18px;opacity:.85}
+.ans{min-height:58px;border:3px dashed #b9a676;border-radius:8px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#fff;margin-bottom:10px}
+.ans.ok{border-style:solid;border-color:#5fb54a;background:#e3f5da}.ans.no{border-style:solid;border-color:#d03f3f;background:#fbe3df}
+.ans .ph{opacity:.5;font-size:14px;padding:4px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:44px;padding:6px 12px;border:3px solid var(--ink);border-radius:8px;background:var(--paper2);font-size:17px;font-weight:600;box-shadow:0 3px 0 rgba(0,0,0,.3)}
+.chip.in{background:#fff}.chip.used{opacity:.25;box-shadow:none}
+.btn:disabled{opacity:.45}
+.tabs{display:flex;gap:6px;margin:6px 0 10px}
+.tab{flex:1;min-height:44px;border:3px solid var(--ink);border-radius:8px;background:var(--paper2);font-weight:600}
+.tab.on{background:var(--wood);color:#fff}
+.fbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.fchip{min-height:40px;padding:4px 12px;border:2px solid var(--ink);border-radius:20px;background:#fff;font-weight:600;font-size:14px}
+.fchip.on{background:var(--gold)}
+.fbar input{flex:1 1 140px;min-height:40px;font:16px "Pixelify Sans",system-ui,sans-serif;border:2px solid var(--ink);border-radius:8px;padding:4px 10px;background:#fff;user-select:text;-webkit-user-select:text}
+.li em{font-style:normal;font-size:12px;background:var(--paper2);border-radius:4px;padding:0 4px;margin-left:4px}
+.gr{border:2px solid var(--ink);border-radius:8px;background:#fff;margin-bottom:8px;padding:6px 10px}
+.gr summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gr summary span{opacity:.65;font-size:14px}
+.lvh{margin:10px 0 4px;font-size:18px}.lvh span{font-weight:400;font-size:14px;opacity:.7}
+.slot.lock{opacity:.45}
+#mbox.wide{width:min(96vw,760px)}
+.mapw{border:3px solid var(--ink);border-radius:8px;overflow:hidden;margin-bottom:8px;line-height:0}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-bottom:12px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);margin-right:5px;vertical-align:-1px}
+@media (max-height:700px){.tb{width:42px;height:42px}#tools{gap:6px}}
+</style>
+<style id="packcss">
+.pips{display:flex;gap:2px;margin-top:4px}.pips i{width:10px;height:6px;border:1px solid var(--ink);border-radius:2px;background:#fff}.pips i.on{background:#5fb54a}
+.words.pk{max-height:46vh}
+.menu{display:grid;gap:8px;margin-bottom:8px}.menu .btn{text-align:left}
+.pkrow{display:flex;gap:10px;align-items:center;border:2px solid var(--ink);border-radius:8px;background:#fff;padding:8px 10px;margin-bottom:6px}
+.pkrow.lock{opacity:.55}.pkt{flex:1}.pkt b{display:block}.pkt span{font-size:13px;opacity:.7}
+.bar.sm{height:7px;margin:4px 0 0}
+.tab{font-size:14px;padding:4px 6px;line-height:1.15}
+.slot{position:relative}.star{position:absolute;right:6px;top:4px;color:#d9a020;font-size:20px;text-shadow:0 1px 0 #2a1d14}
+</style>
+<script>
+{
+/* ---------- lessons: [de,en,art,plural] words; ex: ['g',sentence,answer,'o1|o2|o3',en] or ['o',sentence,en,'alt1|alt2'] ---------- */
+const lk=(hair,shirt,pants,hat,bun)=>({hair,shirt,pants,hat,bun});
+const LESSONS=[
+/* ===== A1 · Kleindorf ===== */
+{id:'anna',lv:'A1',kind:'v',name:'Anna',x:13.5,y:17.8,look:lk('#6b3b1f','#e05a7a','#3b3b5c'),topic:'Begrüßungen',topicEn:'Greetings',
+ obj:['Sprich mit Anna am Brunnen.','Talk to Anna at the fountain.'],
+ lines:[['Hallo! Ich heiße Anna.','Hello! My name is Anna.'],['Willkommen in Kleindorf!','Welcome to Kleindorf!'],['Hier lernst du Deutsch – Wort für Wort.','Here you learn German – word by word.'],['Zuerst: Wie sagt man Hallo?','First: how do you say hello?']],
+ done:['Guten Tag! Schön, dich zu sehen.','Good day! Nice to see you.'],
+ words:[['Hallo','hello'],['Guten Morgen','good morning'],['Guten Tag','good day'],['Guten Abend','good evening'],['Tschüss','bye'],['Danke','thank you'],['Bitte','please'],['Ja','yes'],['Nein','no']],
+ ex:[['g','___ Morgen! Wie geht es dir?','Guten','Gute|Guter|Gutes','Good morning! How are you?']]},
+{id:'hans',lv:'A1',kind:'v',name:'Hans',x:7.5,y:9.8,look:lk('#8a6a4a','#f0ece2','#5a5a5a','chef'),topic:'Bäckerei',topicEn:'Bakery',
+ obj:['Geh zur Bäckerei.','Go to the bakery.'],
+ lines:[['Guten Morgen! Ich bin Hans, der Bäcker.',"Good morning! I'm Hans, the baker."],['Das Brot ist frisch und warm.','The bread is fresh and warm.'],['Was möchtest du?','What would you like?'],['Sag einfach: Ich möchte eine Brezel, bitte.',"Just say: I'd like a pretzel, please."]],
+ done:['Noch eine Brezel? Bitte schön!','Another pretzel? Here you go!'],
+ words:[['Brot','bread','das'],['Brezel','pretzel','die'],['Brötchen','bread roll','das'],['Kuchen','cake','der'],['Butter','butter','die'],['Käse','cheese','der'],['Ich möchte …','I would like …'],['Was kostet das?','How much is that?']],
+ ex:[['g','Ich ___ eine Brezel, bitte.','möchte','möchten|mögen|möchtest',"I'd like a pretzel, please."]]},
+{id:'mueller',lv:'A1',kind:'v',name:'Herr Müller',x:23.5,y:24.8,look:lk('#9a9a9a','#3d7a5a','#2f2f3a'),topic:'Getränke',topicEn:'Drinks',
+ obj:['Geh ins Café.','Go to the café.'],
+ lines:[['Servus! Ich bin Herr Müller.',"Hi! I'm Mr Müller."],['Willkommen in meinem Café.','Welcome to my café.'],['Möchtest du einen Kaffee oder einen Tee?','Would you like a coffee or a tea?'],['Hier sind die Getränke.','Here are the drinks.']],
+ done:['Ein Kaffee für dich? Lecker!','A coffee for you? Tasty!'],
+ words:[['Kaffee','coffee','der'],['Tee','tea','der'],['Wasser','water','das'],['Milch','milk','die'],['Saft','juice','der'],['Kakao','hot chocolate','der'],['Tasse','cup','die'],['Lecker!','Tasty!']],
+ ex:[['o','Ich möchte einen Kaffee','I would like a coffee']]},
+{id:'lena',lv:'A1',kind:'v',name:'Lena',x:24.5,y:8.8,look:lk('#d9a441','#2c4f8c','#1f2a44','cap'),topic:'Zahlen',topicEn:'Numbers',
+ obj:['Geh zum Bahnhof.','Go to the train station.'],
+ lines:[['Hallo! Ich bin Lena. Ich arbeite am Bahnhof.',"Hi! I'm Lena. I work at the train station."],['Der Zug nach Berlin fährt um acht Uhr.','The train to Berlin leaves at eight o’clock.'],['Gleis zwölf, bitte!','Platform twelve, please!'],['Lernen wir die Zahlen!',"Let's learn the numbers!"]],
+ done:['Der nächste Zug kommt um zehn Uhr.','The next train comes at ten o’clock.'],
+ words:[['eins','one (1)'],['zwei','two (2)'],['drei','three (3)'],['vier','four (4)'],['fünf','five (5)'],['sechs','six (6)'],['sieben','seven (7)'],['acht','eight (8)'],['neun','nine (9)'],['zehn','ten (10)'],['elf','eleven (11)'],['zwölf','twelve (12)'],['zwanzig','twenty (20)'],['hundert','a hundred (100)']],
+ ex:[['g','Der Zug fährt um ___ Uhr. (8)','acht','sechs|elf|achtzig','The train leaves at eight o’clock.']]},
+{id:'schmidt',lv:'A1',kind:'v',name:'Frau Schmidt',x:7.5,y:25.8,look:lk('#3a2a1a','#8e4fb0','#3a2a4a',0,1),topic:'Farben',topicEn:'Colours',
+ obj:['Geh zur Schule.','Go to the school.'],
+ lines:[['Guten Tag! Ich bin Frau Schmidt, die Lehrerin.',"Good day! I'm Ms Schmidt, the teacher."],['Heute lernen wir Farben.',"Today we're learning colours."],['Der Himmel ist blau. Das Gras ist grün.','The sky is blue. The grass is green.'],['Schau dich um – alles hat eine Farbe!','Look around – everything has a colour!']],
+ done:['Sehr gut! Welche Farbe magst du?','Very good! Which colour do you like?'],
+ words:[['rot','red'],['blau','blue'],['grün','green'],['gelb','yellow'],['schwarz','black'],['weiß','white'],['braun','brown'],['rosa','pink']],
+ ex:[['g','Das Gras ist ___.','grün','blau|rot|schwarz','The grass is green.']]},
+{id:'fritz',lv:'A1',kind:'v',name:'Fritz',x:30.5,y:21.8,look:lk('#5a4030','#4f7fa8','#3b3b2a','straw'),topic:'Richtungen',topicEn:'Directions',
+ obj:['Finde den Fischer am Fluss.','Find the fisherman by the river.'],
+ lines:[['Psst! Leise, die Fische hören zu.','Shh! Quiet, the fish are listening.'],["Ich bin Fritz. Ich angle hier jeden Tag.","I'm Fritz. I fish here every day."],['Der Bauernhof? Über die Brücke, dann links.','The farm? Over the bridge, then left.'],['Hier sind die Richtungen.','Here are the directions.']],
+ done:['Geradeaus, dann rechts. Viel Glück!','Straight ahead, then right. Good luck!'],
+ words:[['links','left'],['rechts','right'],['geradeaus','straight ahead'],['hier','here'],['dort','there'],['oben','up / above'],['unten','down / below'],['Wo ist …?','Where is …?']],
+ ex:[['o','Wo ist der Bahnhof?','Where is the station?']]},
+{id:'greta',lv:'A1',kind:'v',name:'Greta',x:36.5,y:9.8,look:lk('#c96a2a','#c94f3f','#3a4a7a'),topic:'Tiere',topicEn:'Animals',
+ obj:['Geh über die Brücke zum Bauernhof.','Cross the bridge to the farm.'],
+ lines:[["Moin! Ich bin Greta.","Hi! I'm Greta."],['Auf meinem Bauernhof wohnen viele Tiere.','Lots of animals live on my farm.'],['Die Kuh sagt Muh, der Hund sagt Wuff!','The cow says moo, the dog says woof!'],['Lern die Tiere kennen!','Get to know the animals!']],
+ done:['Die Kühe sagen Danke für deinen Besuch!','The cows say thanks for your visit!'],
+ words:[['Hund','dog','der'],['Katze','cat','die'],['Kuh','cow','die'],['Pferd','horse','das'],['Schwein','pig','das'],['Huhn','chicken','das'],['Vogel','bird','der'],['Schaf','sheep','das']],
+ ex:[]},
+{id:'opa',lv:'A1',kind:'g',name:'Opa Karl',x:18.5,y:12.9,look:lk('#e8e8e8','#7a6a4a','#4a4a4a'),topic:'Das Verb sein',topicEn:'The verb "to be"',
+ obj:['Opa Karl sitzt auf der Bank am Platz.','Grandpa Karl sits on the bench in the square.'],
+ lines:[['Na, junger Freund! Ich bin Opa Karl.',"Well, young friend! I'm Grandpa Karl."],['Ich bin alt, aber ich bin glücklich.','I am old, but I am happy.'],['Das wichtigste Verb ist »sein«. Schau mal:','The most important verb is "sein" (to be). Look:']],
+ table:[['','sein'],['ich','bin'],['du','bist'],['er / sie / es','ist'],['wir','sind'],['ihr','seid'],['sie / Sie','sind']],
+ done:['Du bist ein guter Schüler!','You are a good student!'],
+ words:[['sein','to be'],['alt','old'],['jung','young'],['müde','tired'],['glücklich','happy'],['groß','big / tall'],['klein','small'],['nett','nice']],
+ ex:[['g','Ich ___ müde.','bin','bist|ist|sind','I am tired.'],['g','Du ___ sehr nett.','bist','bin|seid|sind','You are very nice.'],['g','Wir ___ in Kleindorf.','sind','seid|ist|bin','We are in Kleindorf.'],['g','Anna ___ jung.','ist','bist|sind|bin','Anna is young.'],['g','Ihr ___ groß.','seid','sind|ist|bist','You (all) are tall.'],['o','Ich bin sehr glücklich','I am very happy']]},
+{id:'lisa',lv:'A1',kind:'g',name:'Lisa',x:11.5,y:25.8,look:lk('#e0b040','#4fae8a','#3a4a7a',0,1),topic:'Artikel',topicEn:'Articles',
+ obj:['Lisa wartet neben der Schule.','Lisa is waiting beside the school.'],
+ lines:[['Hi! Ich bin Lisa. Ich gehe hier zur Schule.',"Hi! I'm Lisa. I go to school here."],['Im Deutschen hat jedes Nomen einen Artikel.','In German every noun has an article.'],['der, die oder das – und ein oder eine!','der, die or das – and ein or eine!']],
+ table:[['','bestimmt','unbestimmt'],['maskulin','der Tisch','ein Tisch'],['feminin','die Lampe','eine Lampe'],['neutral','das Buch','ein Buch'],['Plural','die Bücher','– Bücher']],
+ done:['Tipp: Lern jedes Nomen mit Artikel!','Tip: learn every noun with its article!'],
+ words:[['Tisch','table','der'],['Lampe','lamp','die'],['Buch','book','das'],['Stift','pen','der'],['Tasche','bag','die'],['Heft','exercise book','das'],['Rucksack','backpack','der'],['Tafel','blackboard','die']],
+ ex:[['g','Das ist ___ Buch.','ein','eine|einen|einer','That is a book.'],['g','Ich habe ___ Tasche.','eine','ein|einer|das','I have a bag.'],['g','___ Tisch ist braun.','Der','Die|Das|Den','The table is brown.'],['g','___ Lampe ist neu.','Die','Der|Das|Den','The lamp is new.'],['g','Das ist ___ Stift.','ein','eine|die|das','That is a pen.']]},
+{id:'tom',lv:'A1',kind:'v',name:'Tom',x:12.5,y:9.8,look:lk('#2a1d14','#e0a030','#2f3a5c'),topic:'Familie',topicEn:'Family',
+ obj:['Besuch Tom bei seinem Haus.','Visit Tom at his house.'],
+ lines:[['Hallo! Ich bin Tom. Das ist mein Haus.',"Hello! I'm Tom. That's my house."],['Ich wohne hier mit meiner Familie.','I live here with my family.'],['Meine Schwester heißt Mia und mein Bruder heißt Leo.','My sister is called Mia and my brother is called Leo.']],
+ done:['Meine Oma backt heute Kuchen!','My grandma is baking cake today!'],
+ words:[['Familie','family','die'],['Mutter','mother','die'],['Vater','father','der'],['Schwester','sister','die'],['Bruder','brother','der'],['Oma','grandma','die'],['Opa','grandpa','der'],['Kind','child','das'],['Eltern','parents','die',1]],
+ ex:[['g','Das ist ___ Mutter.','meine','mein|meinen|meiner','That is my mother.'],['g','Das ist ___ Vater.','mein','meine|meinen|meinem','That is my father.'],['o','Meine Schwester heißt Mia','My sister is called Mia']]},
+{id:'zeit',lv:'A1',kind:'v',name:'Herr Zeit',x:21.5,y:9.8,look:lk('#7a7a7a','#5a4a8a','#2a2a3a'),topic:'Wochentage',topicEn:'Days of the week',
+ obj:['Der Uhrmacher wartet beim Bahnhof.','The clockmaker is waiting near the station.'],
+ lines:[['Tick, tack! Ich bin Herr Zeit, der Uhrmacher.',"Tick, tock! I'm Mr Zeit, the clockmaker."],['Heute ist Montag. Morgen ist Dienstag.','Today is Monday. Tomorrow is Tuesday.'],['Am Wochenende ruhe ich mich aus.','At the weekend I rest.']],
+ done:['Die Zeit vergeht schnell, nicht wahr?','Time flies, doesn’t it?'],
+ words:[['Montag','Monday','der'],['Dienstag','Tuesday','der'],['Mittwoch','Wednesday','der'],['Donnerstag','Thursday','der'],['Freitag','Friday','der'],['Samstag','Saturday','der'],['Sonntag','Sunday','der'],['heute','today'],['morgen','tomorrow'],['Wochenende','weekend','das']],
+ ex:[['g','Nach Montag kommt ___.','Dienstag','Mittwoch|Sonntag|Freitag','After Monday comes Tuesday.'],['g','Samstag und ___ sind das Wochenende.','Sonntag','Montag|Mittwoch|Dienstag','Saturday and Sunday are the weekend.'],['o','Heute ist Freitag','Today is Friday']]},
+{id:'jonas',lv:'A1',kind:'g',name:'Jonas',x:19.5,y:18.8,look:lk('#c9a050','#d06a3a','#3a3a5a'),topic:'Verben im Präsens',topicEn:'Present-tense verbs',
+ obj:['Jonas lernt auch Deutsch – am Platz.','Jonas is learning German too – in the square.'],
+ lines:[['Servus! Ich heiße Jonas und ich lerne Deutsch, wie du.',"Hi! My name's Jonas and I'm learning German, like you."],['Verben ändern ihre Endung: ich lerne, du lernst …','Verbs change their ending: ich lerne, du lernst …'],['Das Muster ist fast immer gleich.','The pattern is almost always the same.']],
+ table:[['','lernen','wohnen'],['ich','lerne','wohne'],['du','lernst','wohnst'],['er / sie / es','lernt','wohnt'],['wir','lernen','wohnen'],['ihr','lernt','wohnt'],['sie / Sie','lernen','wohnen']],
+ done:['Wir lernen zusammen – super!',"We're learning together – great!"],
+ words:[['lernen','to learn'],['wohnen','to live (somewhere)'],['spielen','to play'],['machen','to do / to make'],['kommen','to come'],['trinken','to drink'],['kaufen','to buy'],['sagen','to say']],
+ ex:[['g','Ich ___ in Zürich.','wohne','wohnst|wohnt|wohnen','I live in Zurich.'],['g','Du ___ Deutsch.','lernst','lerne|lernen|lernt','You are learning German.'],['g','Er ___ Fußball.','spielt','spiele|spielst|spielen','He plays football.'],['g','Wir ___ aus Japan.','kommen','kommt|komme|kommst','We come from Japan.'],['g','Ihr ___ Kaffee.','trinkt','trinken|trinke|trinkst','You (all) drink coffee.'],['o','Ich kaufe ein Brot','I am buying a loaf of bread']]},
+/* ===== A2 · Neustadt ===== */
+{id:'markt',lv:'A2',kind:'v',name:'Frau Weber',x:46.5,y:13.8,look:lk('#a04a2a','#c23b3b','#3a3a3a'),topic:'Obst und Gemüse',topicEn:'Fruit and vegetables',
+ obj:['Geh in den Supermarkt.','Go to the supermarket.'],
+ lines:[['Guten Tag! Willkommen im Supermarkt.','Good day! Welcome to the supermarket.'],['Die Tomaten sind heute im Angebot.','The tomatoes are on special offer today.'],['Ein Kilo Kartoffeln kostet zwei Euro.','A kilo of potatoes costs two euros.']],
+ done:['Heute sind die Erdbeeren besonders süß!','The strawberries are extra sweet today!'],
+ words:[['Banane','banana','die'],['Tomate','tomato','die'],['Kartoffel','potato','die'],['Zwiebel','onion','die'],['Gurke','cucumber','die'],['Erdbeere','strawberry','die'],['Karotte','carrot','die'],['Salat','lettuce','der'],['Obst','fruit','das'],['Gemüse','vegetables','das']],
+ ex:[['g','Was kostet ___ Kilo Tomaten?','ein','eine|einen|einer','How much is a kilo of tomatoes?'],['o','Die Erdbeeren sind sehr süß','The strawberries are very sweet']]},
+{id:'mode',lv:'A2',kind:'v',name:'Herr Klein',x:56.5,y:13.8,look:lk('#2a1d14','#7a4fa0','#2a2a2a'),topic:'Kleidung',topicEn:'Clothes',
+ obj:['Geh zum Modegeschäft.','Go to the clothes shop.'],
+ lines:[['Hallo! Suchen Sie etwas Bestimmtes?','Hello! Are you looking for something in particular?'],['Diese Jacke ist warm und nicht teuer.','This jacket is warm and not expensive.'],['Die Umkleidekabine ist dort hinten.','The changing room is back there.']],
+ done:['Das steht Ihnen sehr gut!','That really suits you!'],
+ words:[['Hemd','shirt','das'],['Hose','trousers','die'],['Kleid','dress','das'],['Rock','skirt','der'],['Jacke','jacket','die'],['Schuh','shoe','der'],['Mütze','woolly hat','die'],['Pullover','jumper / sweater','der'],['teuer','expensive'],['billig','cheap']],
+ ex:[['g','Die Hose ist zu ___. Haben Sie eine größere?','klein','groß|billig|teuer','The trousers are too small. Do you have a bigger pair?'],['o','Kann ich das Kleid anprobieren?','Can I try on the dress?']]},
+{id:'arzt',lv:'A2',kind:'v',name:'Dr. Becker',x:66.5,y:13.8,look:lk('#5a5a5a','#f4f4f4','#3a5a8a'),topic:'Der Körper',topicEn:'The body',
+ obj:['Geh zur Arztpraxis.','Go to the doctor’s surgery.'],
+ lines:[['Guten Tag, ich bin Dr. Becker. Was fehlt Ihnen?',"Good day, I'm Dr Becker. What's wrong?"],['Ihnen tut der Kopf weh? Trinken Sie viel Wasser!','Your head hurts? Drink lots of water!'],['Und bleiben Sie heute im Bett.','And stay in bed today.']],
+ done:['Gute Besserung!','Get well soon!'],
+ words:[['Kopf','head','der'],['Arm','arm','der'],['Bein','leg','das'],['Hand','hand','die'],['Bauch','belly','der'],['Auge','eye','das'],['Ohr','ear','das'],['Fuß','foot','der'],['Rücken','back','der'],['krank','ill / sick']],
+ ex:[['g','Ich habe zwei ___ und zwei Ohren.','Augen','Auge|Auges|Äuge','I have two eyes and two ears.'],['g','Ich bin ___. Ich bleibe zu Hause.','krank','teuer|billig|lecker','I am ill. I’m staying at home.'],['o','Mir tut der Bauch weh','My stomach hurts']]},
+{id:'rest',lv:'A2',kind:'v',name:'Kellner Marco',x:46.5,y:22.8,look:lk('#1a1a1a','#f4f4f4','#1a1a1a'),topic:'Im Restaurant',topicEn:'At the restaurant',
+ obj:['Geh ins Restaurant.','Go to the restaurant.'],
+ lines:[['Guten Abend! Ein Tisch für eine Person?','Good evening! A table for one?'],['Hier ist die Speisekarte.','Here is the menu.'],['Möchten Sie bestellen oder brauchen Sie noch Zeit?','Would you like to order or do you need more time?']],
+ done:['Guten Appetit!','Enjoy your meal!'],
+ words:[['Speisekarte','menu','die'],['Rechnung','bill','die'],['Kellner','waiter','der'],['Messer','knife','das'],['Gabel','fork','die'],['Löffel','spoon','der'],['Teller','plate','der'],['bestellen','to order'],['bezahlen','to pay'],['Trinkgeld','tip','das']],
+ ex:[['g','Die ___, bitte! Ich möchte bezahlen.','Rechnung','Speisekarte|Gabel|Teller','The bill, please! I’d like to pay.'],['o','Ich möchte eine Suppe bestellen','I would like to order a soup']]},
+{id:'hotel',lv:'A2',kind:'v',name:'Frau Sommer',x:74.5,y:13.8,look:lk('#d9a441','#3b3b4a','#3b3b4a',0,1),topic:'Hotel und Wohnung',topicEn:'Hotel and home',
+ obj:['Geh zum Hotel.','Go to the hotel.'],
+ lines:[['Willkommen im Hotel Sonne!','Welcome to Hotel Sonne!'],['Ihr Zimmer ist im zweiten Stock.','Your room is on the second floor.'],['Hier ist Ihr Schlüssel. Frühstück gibt es ab sieben Uhr.','Here is your key. Breakfast is from seven o’clock.']],
+ done:['Schlafen Sie gut!','Sleep well!'],
+ words:[['Zimmer','room','das'],['Bett','bed','das'],['Schlüssel','key','der'],['Küche','kitchen','die'],['Bad','bathroom','das'],['Schrank','wardrobe','der'],['Stuhl','chair','der'],['Fenster','window','das'],['Tür','door','die'],['Frühstück','breakfast','das']],
+ ex:[['g','Das Frühstück gibt es ab sieben ___.','Uhr','Stunde|Zeit|Tag','Breakfast is from seven o’clock.'],['o','Ich habe ein Zimmer reserviert','I have booked a room']]},
+{id:'clara',lv:'A2',kind:'v',name:'Clara',x:53.5,y:22.6,look:lk('#b03a6a','#f2b33d','#4a3a6a'),topic:'Freizeit',topicEn:'Free time',
+ obj:['Clara singt auf dem Markt.','Clara is singing at the market.'],
+ lines:[['La la la! Hallo, ich bin Clara. Ich singe gern.',"La la la! Hello, I'm Clara. I like singing."],['Was machst du in deiner Freizeit?','What do you do in your free time?'],['Mit »gern« sagst du, was du magst: Ich lese gern.','With "gern" you say what you like: Ich lese gern (I like reading).']],
+ done:['Singst du mit mir?','Will you sing with me?'],
+ words:[['schwimmen','to swim'],['lesen','to read'],['kochen','to cook'],['tanzen','to dance'],['singen','to sing'],['reisen','to travel'],['wandern','to hike'],['fotografieren','to take photos'],['Freizeit','free time','die'],['gern','gladly (I like to …)']],
+ ex:[['g','Ich ___ gern Bücher.','lese','lesen|liest|lest','I like reading books.'],['g','Clara ___ gern.','singt','singe|singen|singst','Clara likes singing.'],['o','Am Wochenende wandere ich gern','At the weekend I like hiking','Ich wandere am Wochenende gern|Ich wandere gern am Wochenende']]},
+{id:'akk',lv:'A2',kind:'g',name:'Frau Lang',x:66.5,y:22.8,look:lk('#6a6a6a','#4a5a3a','#3a3a3a',0,1),topic:'Akkusativ',topicEn:'Accusative case',
+ obj:['Geh zur Bibliothek.','Go to the library.'],
+ lines:[['Psst, hier ist eine Bibliothek. Ich bin Frau Lang.',"Shh, this is a library. I'm Ms Lang."],['Ich suche den Roman. Ich lese einen Krimi.',"I'm looking for the novel. I'm reading a crime novel."],['Nach Verben wie haben, sehen, kaufen wird »der« zu »den«. Das ist der Akkusativ.','After verbs like have, see, buy, "der" becomes "den". That’s the accusative.']],
+ table:[['','Nominativ','Akkusativ'],['maskulin','der / ein','den / einen'],['feminin','die / eine','die / eine'],['neutral','das / ein','das / ein'],['Plural','die','die']],
+ done:['Nur der Maskulin ändert sich – leicht, oder?','Only the masculine changes – easy, right?'],
+ words:[['Roman','novel','der'],['Krimi','crime novel','der'],['Zeitung','newspaper','die'],['Wörterbuch','dictionary','das'],['suchen','to look for'],['sehen','to see'],['brauchen','to need'],['leihen','to lend / borrow']],
+ ex:[['g','Ich suche ___ Roman.','den','der|dem|des','I’m looking for the novel.'],['g','Hast du ___ Stift?','einen','ein|eine|einem','Do you have a pen?'],['g','Ich lese ___ Zeitung.','die','den|der|dem','I’m reading the newspaper.'],['g','Wir brauchen ___ Wörterbuch.','ein','einen|eine|einer','We need a dictionary.'],['g','Siehst du ___ Hund?','den','der|dem|die','Do you see the dog?'],['o','Ich kaufe einen Apfel','I am buying an apple']]},
+{id:'modal',lv:'A2',kind:'g',name:'Herr Schulz',x:52.5,y:14.2,look:lk('#5a4030','#2f6fa8','#2a2a3a','cap'),topic:'Modalverben',topicEn:'Modal verbs',
+ obj:['Der Busfahrer wartet an der Haltestelle.','The bus driver is waiting at the bus stop.'],
+ lines:[['Einsteigen, bitte! Ich bin Herr Schulz, der Busfahrer.',"All aboard! I'm Mr Schulz, the bus driver."],['Hier darf man nicht essen, und man muss eine Fahrkarte haben.','You may not eat here, and you must have a ticket.'],['Mit Modalverben steht das zweite Verb am Ende: Ich kann gut schwimmen.','With modal verbs, the second verb goes to the end: Ich kann gut schwimmen.']],
+ table:[['','können','müssen','wollen','dürfen'],['ich','kann','muss','will','darf'],['du','kannst','musst','willst','darfst'],['er / sie','kann','muss','will','darf'],['wir','können','müssen','wollen','dürfen'],['ihr','könnt','müsst','wollt','dürft']],
+ done:['Nächste Haltestelle: Markt!','Next stop: market!'],
+ words:[['können','can / to be able to'],['müssen','must / to have to'],['wollen','to want'],['dürfen','may / to be allowed to'],['sollen','should / to be supposed to'],['Fahrkarte','ticket','die'],['Bus','bus','der'],['Haltestelle','bus stop','die']],
+ ex:[['g','Ich ___ gut schwimmen.','kann','könne|kannst|können','I can swim well.'],['g','Du ___ eine Fahrkarte kaufen.','musst','muss|müssen|müsst','You must buy a ticket.'],['g','Hier ___ man nicht essen.','darf','dürfen|darfst|dürft','You may not eat here.'],['o','Ich will nach Berlin fahren','I want to travel to Berlin'],['o','Kannst du mir helfen?','Can you help me?']]},
+{id:'trenn',lv:'A2',kind:'g',name:'Herr Meier',x:74.5,y:22.8,look:lk('#3a3a3a','#5a3a2a','#2a2a2a'),topic:'Trennbare Verben',topicEn:'Separable verbs',
+ obj:['Geh zum Rathaus.','Go to the town hall.'],
+ lines:[['Guten Tag, Rathaus Neustadt. Ich bin Herr Meier.',"Good day, Neustadt town hall. I'm Mr Meier."],['Ich stehe jeden Tag um sechs Uhr auf.','I get up at six o’clock every day.'],['Bei trennbaren Verben geht die Vorsilbe ans Ende: aufstehen → Ich stehe … auf.','With separable verbs the prefix goes to the end: aufstehen → Ich stehe … auf.']],
+ table:[['Infinitiv','Satz'],['aufstehen','Ich stehe um 7 Uhr auf.'],['einkaufen','Wir kaufen heute ein.'],['anrufen','Er ruft seine Mutter an.'],['fernsehen','Sie sieht abends fern.']],
+ done:['Rufen Sie mich jederzeit an!','Call me any time!'],
+ words:[['aufstehen','to get up'],['einkaufen','to go shopping'],['anrufen','to phone'],['fernsehen','to watch TV'],['aufräumen','to tidy up'],['mitkommen','to come along'],['abfahren','to depart'],['ankommen','to arrive']],
+ ex:[['g','Ich ___ um sieben Uhr auf.','stehe','stehst|steht|stehen','I get up at seven o’clock.'],['g','Der Zug fährt um acht Uhr ___.','ab','an|auf|mit','The train departs at eight o’clock.'],['g','Kommst du ___?','mit','an|ab|auf','Are you coming along?'],['o','Ich rufe meine Oma an','I am phoning my grandma'],['o','Wir kaufen am Samstag ein','We go shopping on Saturday']]},
+{id:'dativ',lv:'A2',kind:'g',name:'Frau Roth',x:59.0,y:22.8,look:lk('#c94f3f','#2e9a4f','#3a3a3a',0,1),topic:'Dativ',topicEn:'Dative case',
+ obj:['Die Stadtführerin wartet am Markt.','The city guide is waiting at the market.'],
+ lines:[['Willkommen in Neustadt! Ich bin Frau Roth, Ihre Stadtführerin.',"Welcome to Neustadt! I'm Ms Roth, your city guide."],['Wir fahren mit dem Bus zum Markt.','We’re going to the market by bus.'],['Nach mit, bei, von, zu, aus und nach kommt immer der Dativ.','After mit, bei, von, zu, aus and nach always comes the dative.']],
+ table:[['','Nominativ','Dativ'],['maskulin','der / ein','dem / einem'],['feminin','die / eine','der / einer'],['neutral','das / ein','dem / einem'],['Plural','die','den (+n)']],
+ done:['Viel Spaß in der Stadt!','Have fun in the city!'],
+ words:[['mit','with'],['bei','at / near'],['von','from / of'],['zu','to'],['aus','from / out of'],['nach','to / after'],['Post','post office','die'],['Bahnhof','station','der']],
+ ex:[['g','Ich fahre mit ___ Bus.','dem','der|den|die','I go by bus.'],['g','Wir gehen zu ___ Post.','der','dem|die|den','We’re going to the post office.'],['g','Er wohnt bei ___ Eltern.','seinen','seine|seiner|seinem','He lives with his parents.'],['g','Das Geschenk ist von ___ Mutter.','meiner','meine|meinem|meinen','The present is from my mother.'],['o','Ich komme aus der Schweiz','I come from Switzerland']]},
+{id:'plural',lv:'A2',kind:'g',name:'Marktfrau Hilde',x:56.9,y:19.6,look:lk('#9a6a3a','#d06a3a','#4a4a2a',0,1),topic:'Plural',topicEn:'Plurals',
+ obj:['Hilde verkauft Obst auf dem Markt.','Hilde sells fruit at the market.'],
+ lines:[['Frische Äpfel! Schöne Blumen! Ich bin Hilde.','Fresh apples! Lovely flowers! I’m Hilde.'],['Ein Apfel, zwei Äpfel. Ein Ei, zehn Eier.','One apple, two apples. One egg, ten eggs.'],['Der Plural hat viele Formen – lern ihn immer mit!','The plural has many forms – always learn it along with the word!']],
+ table:[['Endung','Singular','Plural'],['-e','der Tag','die Tage'],['-(e)n','die Blume','die Blumen'],['-er / ¨er','das Buch','die Bücher'],['¨ (Umlaut)','der Apfel','die Äpfel'],['-s','das Auto','die Autos']],
+ done:['Zehn Eier, bitte? Gern!','Ten eggs, please? Sure!'],
+ words:[['Äpfel','apples','die',1],['Eier','eggs','die',1],['Blumen','flowers','die',1],['Bücher','books','die',1],['Kinder','children','die',1],['Autos','cars','die',1],['Tage','days','die',1],['Häuser','houses','die',1]],
+ ex:[['g','Ich kaufe zwei ___.','Äpfel','Apfel|Apfels|Äpfeln','I’m buying two apples.'],['g','Die ___ spielen im Park.','Kinder','Kind|Kinds|Kindes','The children are playing in the park.'],['g','In Kleindorf gibt es viele ___.','Häuser','Hause|Haus|Hausen','There are many houses in Kleindorf.'],['g','Eine Woche hat sieben ___.','Tage','Tag|Tagen|Täge','A week has seven days.']]},
+/* ===== B1 · Falkenwald ===== */
+{id:'wetter',lv:'B1',kind:'v',name:'Frau Berg',x:64.5,y:46.8,look:lk('#a04a2a','#2f6b4f','#3a2a1a',0,1),topic:'Wetter',topicEn:'Weather',
+ obj:['Geh zur Berghütte.','Go to the mountain hut.'],
+ lines:[['Grüß Gott in der Berghütte! Ich bin Frau Berg.','Hello and welcome to the mountain hut! I’m Ms Berg.'],['Laut Wetterbericht soll es morgen schneien.','According to the weather forecast it’s supposed to snow tomorrow.'],['Wenn es regnet, bleiben die Wanderer hier und trinken Tee.','When it rains, the hikers stay here and drink tea.']],
+ done:['Nimm eine warme Jacke mit!','Take a warm jacket with you!'],
+ words:[['Wetter','weather','das'],['Sonne','sun','die'],['Regen','rain','der'],['Schnee','snow','der'],['Wind','wind','der'],['Wolke','cloud','die'],['Gewitter','thunderstorm','das'],['Nebel','fog','der'],['Es regnet.','It’s raining.'],['Es schneit.','It’s snowing.']],
+ ex:[['g','Nimm einen Schirm mit, es ___!','regnet','regnen|regne|geregnet','Take an umbrella, it’s raining!'],['g','Im Winter liegt viel ___.','Schnee','Sonne|Wind|Gewitter','In winter there’s lots of snow.'],['o','Morgen soll es schneien','It is supposed to snow tomorrow']]},
+{id:'natur',lv:'B1',kind:'v',name:'Förster Wald',x:36.5,y:46.6,look:lk('#5a4030','#4a6a2a','#3a3a2a','alpine'),topic:'Natur',topicEn:'Nature',
+ obj:['Der Förster wartet am Waldweg.','The forester is waiting on the forest path.'],
+ lines:[['Hallo! Ich bin Förster Wald – ja, wirklich.','Hello! I’m forester Wald – yes, really.'],['Dieser Wald ist über dreihundert Jahre alt.','This forest is over three hundred years old.'],['Bitte bleib auf dem Weg und lass die Pilze stehen.','Please stay on the path and leave the mushrooms alone.']],
+ done:['Hörst du die Vögel? Herrlich!','Can you hear the birds? Wonderful!'],
+ words:[['Wald','forest','der'],['Berg','mountain','der'],['See','lake','der'],['Tal','valley','das'],['Wiese','meadow','die'],['Stein','stone','der'],['Blatt','leaf','das'],['Pilz','mushroom','der'],['Weg','path','der'],['Natur','nature','die']],
+ ex:[['g','Der Wald ist über dreihundert Jahre ___.','alt','jung|lang|weit','The forest is over three hundred years old.'],['o','Bitte bleib auf dem Weg','Please stay on the path']]},
+{id:'arbeit',lv:'B1',kind:'v',name:'Frau Fischer',x:51.5,y:37.8,look:lk('#2a1d14','#44506a','#2a2a3a',0,1),topic:'Beruf und Arbeit',topicEn:'Jobs and work',
+ obj:['Geh zum Büro im Wald.','Go to the office in the forest.'],
+ lines:[['Guten Tag! Ich bin Frau Fischer und leite die Personalabteilung.','Good day! I’m Ms Fischer and I head the HR department.'],['Wir suchen eine neue Kollegin oder einen neuen Kollegen.','We’re looking for a new colleague.'],['Schicken Sie uns Ihre Bewerbung mit Lebenslauf.','Send us your application with your CV.']],
+ done:['Viel Erfolg bei der Jobsuche!','Good luck with your job search!'],
+ words:[['Beruf','profession','der'],['Stelle','job / position','die'],['Chef','boss','der'],['Kollegin','colleague (f)','die'],['Gehalt','salary','das'],['Bewerbung','application','die'],['Lebenslauf','CV / résumé','der'],['Vorstellungsgespräch','job interview','das'],['Erfahrung','experience','die'],['kündigen','to resign / quit']],
+ ex:[['g','Ich habe morgen ein ___ bei einer Firma.','Vorstellungsgespräch','Gehalt|Lebenslauf|Beruf','I have a job interview at a company tomorrow.'],['g','Was sind Sie von ___? – Ich bin Ingenieurin.','Beruf','Stelle|Arbeit|Chef','What do you do for a living? – I’m an engineer.'],['o','Ich habe drei Jahre Erfahrung','I have three years of experience']]},
+{id:'ben',lv:'B1',kind:'v',name:'Ben',x:47.5,y:54.8,look:lk('#c96a2a','#2f7fa8','#4a4a2a'),topic:'Gefühle',topicEn:'Feelings',
+ obj:['Ben zeltet auf dem Campingplatz.','Ben is camping at the campsite.'],
+ lines:[['Hey! Ich bin Ben. Ich zelte hier seit einer Woche.','Hey! I’m Ben. I’ve been camping here for a week.'],['Am Anfang war ich nervös, aber jetzt bin ich total entspannt.','At first I was nervous, but now I’m totally relaxed.'],['Wie fühlst du dich heute?','How do you feel today?']],
+ done:['Ich bin froh, dass du da bist!','I’m glad you’re here!'],
+ words:[['froh','glad'],['traurig','sad'],['wütend','angry'],['nervös','nervous'],['entspannt','relaxed'],['überrascht','surprised'],['stolz','proud'],['gelangweilt','bored'],['enttäuscht','disappointed'],['Ich fühle mich …','I feel …']],
+ ex:[['g','Ich habe die Prüfung bestanden. Ich bin so ___!','stolz','traurig|gelangweilt|wütend','I passed the exam. I’m so proud!'],['g','Der Film war langweilig. Ich war ___.','gelangweilt','stolz|überrascht|entspannt','The film was boring. I was bored.'],['o','Wie fühlst du dich heute?','How do you feel today?']]},
+{id:'perfekt',lv:'B1',kind:'g',name:'Herr Ritter',x:12.5,y:38.8,look:lk('#5a5a5a','#8a8a96','#4a4a52','helmet'),topic:'Perfekt',topicEn:'Present perfect',
+ obj:['Geh zur Burg Falkenstein.','Go to Falkenstein Castle.'],
+ lines:[['Willkommen auf Burg Falkenstein! Ich bin Herr Ritter.','Welcome to Falkenstein Castle! I’m Mr Ritter.'],['Ein Graf hat diese Burg gebaut. Viele Ritter sind hierher gekommen.','A count built this castle. Many knights came here.'],['Im Gespräch benutzt man für die Vergangenheit das Perfekt: haben oder sein + Partizip.','In conversation you use the Perfekt for the past: haben or sein + participle.'],['Mit sein: Verben der Bewegung wie gehen, fahren, kommen.','With sein: verbs of movement like gehen, fahren, kommen.']],
+ table:[['Infinitiv','Perfekt'],['machen','ich habe gemacht'],['kaufen','ich habe gekauft'],['essen','ich habe gegessen'],['gehen','ich bin gegangen'],['fahren','ich bin gefahren'],['bleiben','ich bin geblieben']],
+ done:['Was hast du heute gemacht?','What did you do today?'],
+ words:[['machen → gemacht','to do → done'],['essen → gegessen','to eat → eaten'],['trinken → getrunken','to drink → drunk'],['sehen → gesehen','to see → seen'],['schreiben → geschrieben','to write → written'],['gehen → gegangen','to go → gone'],['fahren → gefahren','to drive / travel → driven'],['kommen → gekommen','to come → come']],
+ ex:[['g','Gestern ___ ich eine Pizza gegessen.','habe','bin|hat|ist','Yesterday I ate a pizza.'],['g','Wir ___ nach Berlin gefahren.','sind','haben|seid|hat','We travelled to Berlin.'],['g','Hast du den Film ___?','gesehen','gesieht|sehen|gesah','Have you seen the film?'],['g','Sie ist zu Hause ___.','geblieben','gebleibt|bleibt|blieben','She stayed at home.'],['o','Ich habe einen Brief geschrieben','I wrote a letter'],['o','Er ist nach Hause gegangen','He went home']]},
+{id:'novak',lv:'B1',kind:'g',name:'Dr. Novak',x:41.5,y:37.8,look:lk('#3a2a1a','#f4f4f4','#3a4a6a',0,1),topic:'Nebensätze',topicEn:'Subordinate clauses',
+ obj:['Geh zur Forschungsstation.','Go to the research station.'],
+ lines:[['Hallo! Ich bin Dr. Novak. Ich erforsche die Tiere im Wald.','Hello! I’m Dr Novak. I study the animals in the forest.'],['Ich arbeite hier, weil ich die Natur liebe.','I work here because I love nature.'],['Ich glaube, dass die Füchse nachts aktiv sind.','I believe that the foxes are active at night.'],['Nach weil, dass, wenn und ob steht das Verb am Ende!','After weil, dass, wenn and ob the verb goes to the end!']],
+ table:[['Hauptsatz','Nebensatz'],['Ich bleibe zu Hause,','weil ich krank bin.'],['Ich weiß,','dass du müde bist.'],['Ich gehe spazieren,','wenn die Sonne scheint.'],['Ich frage,','ob du Zeit hast.']],
+ done:['Psst – siehst du den Fuchs dort?','Shh – do you see the fox over there?'],
+ words:[['weil','because'],['dass','that'],['wenn','when / if'],['ob','whether'],['obwohl','although'],['deshalb','therefore'],['glauben','to believe'],['wissen','to know (a fact)']],
+ ex:[['g','Ich lerne Deutsch, ___ ich in der Schweiz wohne.','weil','dass|ob|deshalb','I’m learning German because I live in Switzerland.'],['g','Ich weiß nicht, ___ er heute kommt.','ob','weil|obwohl|deshalb','I don’t know whether he’s coming today.'],['g','Ich bleibe zu Hause, weil ich krank ___.','bin','ist|sein|bist','I’m staying at home because I’m ill.'],['o','Ich glaube, dass er recht hat','I believe that he is right'],['o','Ich gehe spazieren, wenn die Sonne scheint','I go for a walk when the sun shines']]},
+{id:'frida',lv:'B1',kind:'g',name:'Frida',x:25.5,y:47.8,look:lk('#2a1d14','#d64545','#3a3a5a','beret'),topic:'Adjektivendungen',topicEn:'Adjective endings',
+ obj:['Frida malt am See.','Frida is painting by the lake.'],
+ lines:[['Oh, hallo! Ich bin Frida und ich male den blauen See.','Oh, hello! I’m Frida and I’m painting the blue lake.'],['Siehst du den großen Berg und die kleine Hütte?','Do you see the big mountain and the little hut?'],['Adjektive vor Nomen bekommen Endungen. Nach der, die, das meist -e oder -en.','Adjectives before nouns take endings. After der, die, das usually -e or -en.']],
+ table:[['','nach der/die/das','nach ein/eine'],['maskulin','der große Berg','ein großer Berg'],['feminin','die kleine Hütte','eine kleine Hütte'],['neutral','das blaue Boot','ein blaues Boot'],['Plural','die alten Bäume','alte Bäume (ohne Artikel)']],
+ done:['Was für ein schöner Tag zum Malen!','What a lovely day for painting!'],
+ words:[['schön','beautiful'],['hässlich','ugly'],['hell','bright'],['dunkel','dark'],['ruhig','quiet / calm'],['laut','loud'],['tief','deep'],['breit','wide']],
+ ex:[['g','Das ist ein ___ Berg.','großer','große|großes|großen','That is a big mountain.'],['g','Ich sehe die ___ Hütte.','kleine','kleiner|kleines|kleinen','I see the little hut.'],['g','Sie hat ein ___ Boot.','blaues','blaue|blauer|blauen','She has a blue boat.'],['g','Wir wandern durch den ___ Wald.','dunklen','dunkle|dunkler|dunkles','We hike through the dark forest.'],['o','Der tiefe See ist sehr ruhig','The deep lake is very calm']]},
+{id:'grete',lv:'B1',kind:'g',name:'Oma Grete',x:14.5,y:40.0,look:lk('#e8e8e8','#8a3a5a','#4a3a4a',0,1),topic:'Präteritum',topicEn:'Simple past',
+ obj:['Oma Grete erzählt Märchen bei der Burg.','Grandma Grete tells fairy tales by the castle.'],
+ lines:[['Komm, setz dich! Ich bin Oma Grete und erzähle Märchen.','Come, sit down! I’m Grandma Grete and I tell fairy tales.'],['Es war einmal ein König. Er hatte drei Töchter …','Once upon a time there was a king. He had three daughters …'],['In Geschichten und Büchern steht die Vergangenheit oft im Präteritum.','In stories and books, the past is often in the Präteritum (simple past).']],
+ table:[['Infinitiv','ich / er / sie','wir / sie'],['sein','war','waren'],['haben','hatte','hatten'],['gehen','ging','gingen'],['kommen','kam','kamen'],['sagen','sagte','sagten']],
+ done:['… und wenn sie nicht gestorben sind, dann leben sie noch heute.','… and they lived happily ever after.'],
+ words:[['sein → war','to be → was'],['haben → hatte','to have → had'],['gehen → ging','to go → went'],['kommen → kam','to come → came'],['sagen → sagte','to say → said'],['sehen → sah','to see → saw'],['Märchen','fairy tale','das'],['König','king','der']],
+ ex:[['g','Es ___ einmal eine Prinzessin.','war','ist|sein|waren','Once upon a time there was a princess.'],['g','Der König ___ drei Töchter.','hatte','hat|haben|hattet','The king had three daughters.'],['g','Dann ___ ein Drache.','kam','kommt|kamen|kommte','Then a dragon came.'],['o','Sie ging in den Wald','She went into the forest']]},
+{id:'sepp',lv:'B1',kind:'g',name:'Bergführer Sepp',x:73.5,y:35.8,look:lk('#7a5a3a','#c23b3b','#3a3a2a','alpine'),topic:'Komparativ',topicEn:'Comparatives',
+ obj:['Steig auf den Gipfel zu Sepp.','Climb to the summit to meet Sepp.'],
+ lines:[['Servus am Gipfel! Ich bin Sepp, Bergführer.','Hello at the summit! I’m Sepp, mountain guide.'],['Dieser Berg ist höher als der Hügel bei Kleindorf.','This mountain is higher than the hill near Kleindorf.'],['Aber der höchste Berg der Schweiz ist die Dufourspitze.','But the highest mountain in Switzerland is the Dufourspitze.']],
+ table:[['Positiv','Komparativ','Superlativ'],['schnell','schneller','am schnellsten'],['groß','größer','am größten'],['alt','älter','am ältesten'],['gut','besser','am besten'],['viel','mehr','am meisten'],['hoch','höher','am höchsten']],
+ done:['Die beste Aussicht der Welt!','The best view in the world!'],
+ words:[['schneller','faster'],['größer','bigger'],['älter','older'],['besser','better'],['mehr','more'],['höher','higher'],['am besten','best'],['als','than']],
+ ex:[['g','Der Berg ist ___ als der Hügel.','höher','hoch|höchste|hocher','The mountain is higher than the hill.'],['g','Anna ist ___ als Tom.','älter','alter|alt|am ältesten','Anna is older than Tom.'],['g','Schokolade ist gut, aber Eis ist ___.','besser','guter|gut|am gutesten','Chocolate is good, but ice cream is better.'],['o','Heute ist der schönste Tag','Today is the most beautiful day']]}
+];
+const GUARDS=[
+ {id:'bruno',guard:'city',need:8,from:'A1',to:'A2',name:'Wache Bruno',x:38.5,y:14.2,look:lk('#5a4030','#2a4a2a','#2a2a2a','cap'),place:'Neustadt',fromName:'Kleindorf',obj:['Geh zum Stadttor im Osten.','Go to the city gate in the east.']},
+ {id:'otto',guard:'forest',need:8,from:'A2',to:'B1',name:'Wache Otto',x:62.5,y:27.6,look:lk('#3a2a1a','#2a4a2a','#2a2a2a','cap'),place:'Falkenwald',fromName:'Neustadt',obj:['Geh zum Waldtor im Süden der Stadt.','Go to the forest gate south of the city.']}
+];
+const CARDS=[
+ {x:17.5,y:13.5,w:['Brunnen','fountain','der']},{x:12.5,y:13.5,w:['Bank','bench','die']},
+ {x:31.5,y:15.6,w:['Brücke','bridge','die']},{x:30.5,y:9.5,w:['Fluss','river','der']},
+ {x:3.5,y:12.5,w:['Baum','tree','der']},{x:9.5,y:18.5,w:['Blume','flower','die']},
+ {x:11.5,y:7.5,w:['Haus','house','das']},{x:28.5,y:9.5,w:['Zug','train','der']},
+ {x:5.5,y:16,w:['Straße','street','die']},{x:37.5,y:12.5,w:['Apfel','apple','der']},
+ {x:55.5,y:16,w:['Stadt','city','die']},{x:49.5,y:10.5,w:['Geschäft','shop','das']},
+ {x:46.5,y:4.5,w:['Park','park','der']},{x:53.0,y:19.6,w:['Stand','market stall','der']},
+ {x:18.5,y:39.5,w:['Burg','castle','die']},{x:45.5,y:54.6,w:['Zelt','tent','das']},
+ {x:61.5,y:46.6,w:['Hütte','hut','die']},{x:71.5,y:34.6,w:['Gipfel','summit','der']},
+ {x:30.5,y:47.6,w:['Ufer','shore','das']},{x:66.0,y:50.5,w:['Felsen','rock','der']},
+ {x:33.5,y:49.6,w:['Eule','owl','die']}
+];
+
+/* ---------- vocabulary packs: one per teacher. "der Wort=English", "die~ Wort" = plural-only ---------- */
+const PACKS={
+/* A1 */
+anna:['Alltag und Höflichkeit','Everyday phrases and people',"der Name=name|der Freund=friend (m)|die Freundin=friend (f)|der Mann=man|die Frau=woman|das Mädchen=girl|der Junge=boy|die Person=person|die~ Leute=people|der Nachbar=neighbour (m)|die Nachbarin=neighbour (f)|das Land=country|die Sprache=language|Deutschland=Germany|Österreich=Austria|Englisch=English (language)|Deutsch=German (language)|Woher kommst du?=Where are you from?|Ich komme aus …=I come from …|Wie alt bist du?=How old are you?|Freut mich!=Nice to meet you!|Bis später!=See you later!|Bis morgen!=See you tomorrow!|Gute Nacht!=Good night!|Herzlich willkommen!=Welcome!|Alles klar!=All right!|Kein Problem.=No problem.|Vielen Dank!=Thanks a lot!|Gern geschehen.=You're welcome.|Entschuldigung!=Excuse me! / Sorry!|Wie bitte?=Pardon?|Ich verstehe nicht.=I don't understand.|Langsam, bitte.=Slowly, please.|Wie geht's?=How are you?|Mir geht's gut.=I'm fine.|vielleicht=maybe|natürlich=of course|sehr=very|auch=also / too|und=and|oder=or|aber=but|nicht=not|gut=good|schlecht=bad|super=great"],
+hans:['Essen','Food',"das Ei=egg|der Schinken=ham|die Wurst=sausage|das Fleisch=meat|der Fisch=fish|das Hähnchen=chicken (food)|der Reis=rice|die~ Nudeln=pasta|die Suppe=soup|der Zucker=sugar|das Salz=salt|der Pfeffer=pepper (spice)|das Mehl=flour|der Honig=honey|die Marmelade=jam|das Müsli=muesli|der Joghurt=yoghurt|die Sahne=cream|das Öl=oil|die Schokolade=chocolate|das Eis=ice cream|der Keks=biscuit|die Torte=gateau|das Croissant=croissant|das Sandwich=sandwich|die Pizza=pizza|die~ Pommes=chips / fries|das Essen=food / meal|das Mittagessen=lunch|das Abendessen=dinner|der Hunger=hunger|der Durst=thirst|Ich habe Hunger.=I'm hungry.|essen=to eat|backen=to bake|süß=sweet|salzig=salty|frisch=fresh|warm=warm|kalt=cold|der Bäcker=baker|die Bäckerei=bakery|das Stück=piece|ein bisschen=a little|der Teig=dough"],
+mueller:['Im Café','At the café',"die Limonade=lemonade|der Espresso=espresso|der Cappuccino=cappuccino|die Cola=cola|das Bier=beer|der Wein=wine|der Sekt=sparkling wine|das Mineralwasser=mineral water|der Apfelsaft=apple juice|der Orangensaft=orange juice|die Flasche=bottle|das Glas=glass|der Becher=mug|die Kanne=pot / jug|der Strohhalm=straw|der Eiswürfel=ice cube|die Kellnerin=waitress|der Gast=guest|das Café=café|die Karte=menu / card|die Bedienung=server / service|der Apfelstrudel=apple strudel|heiß=hot|mit Milch=with milk|ohne Zucker=without sugar|Zum Mitnehmen?=To take away?|zum Hieressen=to eat in|Noch etwas?=Anything else?|Das macht drei Euro.=That's three euros.|bitte schön=here you are|der Euro=euro|der Cent=cent|kosten=to cost|der Kräutertee=herbal tea|die Untertasse=saucer|die Serviette=napkin|der Platz=seat / place|frei=free / available|besetzt=taken / occupied|die Pause=break|die Zeitung lesen=to read the paper|der Stammgast=regular (customer)|gemütlich=cosy"],
+lena:['Zahlen und Uhrzeit','Numbers and time',"null=zero (0)|dreizehn=thirteen (13)|vierzehn=fourteen (14)|fünfzehn=fifteen (15)|sechzehn=sixteen (16)|siebzehn=seventeen (17)|achtzehn=eighteen (18)|neunzehn=nineteen (19)|einundzwanzig=twenty-one (21)|dreißig=thirty (30)|vierzig=forty (40)|fünfzig=fifty (50)|sechzig=sixty (60)|siebzig=seventy (70)|achtzig=eighty (80)|neunzig=ninety (90)|tausend=a thousand (1000)|eine Million=a million|erste=first|zweite=second (2nd)|dritte=third|die Zahl=number|die Uhr=clock / watch|die Uhrzeit=time (of day)|die Stunde=hour|die Minute=minute|die Sekunde=second (time)|halb drei=half past two|Viertel nach=quarter past|Viertel vor=quarter to|Wie spät ist es?=What time is it?|Es ist drei Uhr.=It's three o'clock.|früh=early|spät=late|pünktlich=on time|die Verspätung=delay|das Gleis=track / platform|die Abfahrt=departure|die Ankunft=arrival|der Fahrplan=timetable|das Ticket=ticket|einfach=one-way / simple|hin und zurück=return (ticket)|der Bahnsteig=platform"],
+schmidt:['Farben, Formen, Eigenschaften','Colours, shapes, qualities',"grau=grey|lila=purple|orange=orange|türkis=turquoise|beige=beige|golden=golden|silbern=silver|bunt=colourful|hellblau=light blue|dunkelgrün=dark green|der Kreis=circle|das Quadrat=square|das Dreieck=triangle|das Rechteck=rectangle|der Punkt=dot / point|die Linie=line|die Farbe=colour|die Form=shape|das Bild=picture|malen=to paint|zeichnen=to draw|der Pinsel=paintbrush|der Buntstift=coloured pencil|das Papier=paper|die Schere=scissors|der Kleber=glue|rund=round|eckig=angular|lang=long|kurz=short|dick=thick / fat|dünn=thin|schwer=heavy / difficult|leicht=light / easy|neu=new|hoch=high|niedrig=low|schnell=fast|langsam=slow|voll=full|leer=empty|richtig=correct|falsch=wrong|gleich=same|anders=different|der Regenbogen=rainbow"],
+fritz:['Orte und Verkehr','Places and transport',"die Kirche=church|der Marktplatz=market square|das Rathaus=town hall|das Kino=cinema|das Museum=museum|der Supermarkt=supermarket|die Apotheke=pharmacy|das Krankenhaus=hospital|die Polizei=police|der Spielplatz=playground|das Schwimmbad=swimming pool|der Flughafen=airport|die Ampel=traffic lights|die Kreuzung=crossroads|die Ecke=corner|das Auto=car|das Fahrrad=bicycle|die Straßenbahn=tram|das Taxi=taxi|das Schiff=ship|das Boot=boat|das Flugzeug=plane|zu Fuß=on foot|nah=near|weit=far|neben=next to|hinter=behind|vor=in front of|zwischen=between|gegenüber=opposite|der Stadtplan=city map|die Richtung=direction|der Norden=north|der Süden=south|der Osten=east|der Westen=west|abbiegen=to turn|die Adresse=address|die Hausnummer=house number|das Dorf=village|über=over / across|unter=under|weiter=further / on"],
+greta:['Noch mehr Tiere','More animals',"die Maus=mouse|der Hase=hare|das Kaninchen=rabbit|die Ente=duck|die Gans=goose|der Hahn=rooster|die Ziege=goat|der Esel=donkey|das Kalb=calf|das Lamm=lamb|der Frosch=frog|die Biene=bee|der Schmetterling=butterfly|die Fliege=fly|die Spinne=spider|die Schnecke=snail|der Wurm=worm|der Igel=hedgehog|das Eichhörnchen=squirrel|der Fuchs=fox|der Wolf=wolf|der Bär=bear|der Hirsch=stag|das Reh=roe deer|der Löwe=lion|der Tiger=tiger|der Elefant=elephant|die Giraffe=giraffe|der Affe=monkey|das Zebra=zebra|die Schlange=snake|das Krokodil=crocodile|der Pinguin=penguin|der Delfin=dolphin|der Wal=whale|der Hai=shark|der Papagei=parrot|das Tier=animal|der Bauernhof=farm|der Stall=stable / barn|füttern=to feed|der Zoo=zoo|die Feder=feather|der Schwanz=tail"],
+opa:['Gegensätze','Opposites and adjectives',"reich=rich|arm=poor|stark=strong|schwach=weak|leise=quiet|hart=hard|weich=soft|nass=wet|trocken=dry|sauber=clean|schmutzig=dirty|gesund=healthy|wach=awake|lustig=funny|ernst=serious|freundlich=friendly|unfreundlich=unfriendly|interessant=interesting|langweilig=boring|schwierig=difficult|wichtig=important|möglich=possible|unmöglich=impossible|fertig=ready / finished|bereit=ready|wahr=true|klug=clever|dumm=stupid|faul=lazy|fleißig=hard-working|hungrig=hungry|durstig=thirsty|allein=alone|zusammen=together|offen=open|geschlossen=closed|kaputt=broken|ganz=whole / quite|sicher=sure / safe|gefährlich=dangerous|bequem=comfortable|schön=beautiful|toll=great|wenig=little (amount)|viel=much / a lot"],
+lisa:['Schule und Lernen','School and learning',"die Schule=school|der Lehrer=teacher (m)|die Lehrerin=teacher (f)|der Schüler=pupil (m)|die Schülerin=pupil (f)|die Klasse=class|das Klassenzimmer=classroom|die Hausaufgabe=homework|die Prüfung=exam|die Note=grade|die Frage=question|die Antwort=answer|das Beispiel=example|die Übung=exercise|der Fehler=mistake|das Wort=word|der Satz=sentence|die Seite=page|das Lineal=ruler|der Radiergummi=eraser|der Bleistift=pencil|der Kuli=ballpoint pen|der Spitzer=pencil sharpener|das Mäppchen=pencil case|der Computer=computer|die Mathe=maths|die Geschichte=history / story|die Musik=music|der Sport=sport / PE|die Kunst=art|die Biologie=biology|schreiben=to write|rechnen=to calculate|fragen=to ask|antworten=to answer|erklären=to explain|wiederholen=to repeat / revise|verstehen=to understand|üben=to practise|der Stundenplan=timetable|die Universität=university|studieren=to study (at university)|der Kurs=course|die Bibliothek=library"],
+tom:['Familie und Menschen','Family and people',"der Sohn=son|die Tochter=daughter|der Onkel=uncle|die Tante=aunt|der Cousin=cousin (m)|die Cousine=cousin (f)|der Neffe=nephew|die Nichte=niece|die~ Großeltern=grandparents|der Enkel=grandson|die Enkelin=granddaughter|die~ Geschwister=siblings|der Zwilling=twin|das Baby=baby|der Ehemann=husband|die Ehefrau=wife|der Partner=partner (m)|die Partnerin=partner (f)|verheiratet=married|ledig=single|geschieden=divorced|die Hochzeit=wedding|der Geburtstag=birthday|das Geschenk=present|die Party=party|feiern=to celebrate|einladen=to invite|die Wohnung=flat / apartment|der Erwachsene=adult|der Jugendliche=teenager|die Kindheit=childhood|das Alter=age|geboren=born|heiraten=to marry|lieben=to love|kennen=to know (a person)|die Liebe=love|die Mama=mum|der Papa=dad|das Haustier=pet|der Familienname=surname|der Vorname=first name|der Gast=guest (m)|die Gastfamilie=host family"],
+zeit:['Zeit und Kalender','Time and the calendar',"der Januar=January|der Februar=February|der März=March|der April=April|der Mai=May|der Juni=June|der Juli=July|der August=August|der September=September|der Oktober=October|der November=November|der Dezember=December|der Frühling=spring|der Sommer=summer|der Herbst=autumn|der Winter=winter|der Monat=month|die Woche=week|das Jahr=year|der Tag=day|der Morgen=morning|der Vormittag=late morning|der Mittag=midday|der Nachmittag=afternoon|der Abend=evening|die Nacht=night|gestern=yesterday|vorgestern=the day before yesterday|übermorgen=the day after tomorrow|jetzt=now|bald=soon|immer=always|oft=often|manchmal=sometimes|selten=rarely|nie=never|jeden Tag=every day|das Datum=date|der Kalender=calendar|der Termin=appointment|die Zeit=time|später=later|vorher=before(hand)|der Feiertag=public holiday"],
+jonas:['Alltagsverben','Everyday verbs',"gehen=to go|laufen=to run / walk|fahren=to drive / ride|schlafen=to sleep|arbeiten=to work|helfen=to help|nehmen=to take|geben=to give|finden=to find|denken=to think|heißen=to be called|sprechen=to speak|hören=to hear / listen|schauen=to look|warten=to wait|öffnen=to open|schließen=to close|beginnen=to begin|bleiben=to stay|bringen=to bring|holen=to fetch|zeigen=to show|stehen=to stand|sitzen=to sit|liegen=to lie (be lying)|legen=to lay / put down|stellen=to put (upright)|tragen=to carry / wear|waschen=to wash|putzen=to clean|duschen=to shower|mögen=to like|möchten=would like|haben=to have|werden=to become|leben=to live (be alive)|lachen=to laugh|weinen=to cry|rufen=to call|vergessen=to forget|besuchen=to visit|spazieren gehen=to go for a walk|tun=to do"],
+/* A2 */
+markt:['Lebensmittel','Groceries',"die Birne=pear|die Orange=orange (fruit)|die Zitrone=lemon|die Traube=grape|die Kirsche=cherry|die Pflaume=plum|der Pfirsich=peach|die Ananas=pineapple|die Melone=melon|die Himbeere=raspberry|die Blaubeere=blueberry|die Paprika=pepper (vegetable)|der Knoblauch=garlic|der Kohl=cabbage|der Brokkoli=broccoli|der Spinat=spinach|die Erbse=pea|die Bohne=bean|der Mais=sweetcorn|die Aubergine=aubergine|die Zucchini=courgette|das Rindfleisch=beef|das Schweinefleisch=pork|das Hackfleisch=minced meat|der Lachs=salmon|der Thunfisch=tuna|die Nuss=nut|der Quark=quark|die Packung=packet|die Dose=tin / can|die Tüte=bag|der Einkaufswagen=shopping trolley|die Kasse=checkout|der Kassenbon=receipt (till)|das Angebot=offer|das Kilo=kilo|das Gramm=gram|der Liter=litre|reif=ripe|bio=organic|tiefgekühlt=frozen|haltbar=long-life|die Einkaufsliste=shopping list|der Senf=mustard"],
+mode:['Kleidung und Accessoires','Clothes and accessories',"die Bluse=blouse|das T-Shirt=T-shirt|die Jeans=jeans|der Mantel=coat|der Anzug=suit|die Krawatte=tie|der Gürtel=belt|die Socke=sock|der Stiefel=boot|die Sandale=sandal|der Hut=hat|der Schal=scarf|die~ Handschuhe=gloves|die Brille=glasses|die Sonnenbrille=sunglasses|die Kette=necklace|der Ring=ring|der Ohrring=earring|die Handtasche=handbag|der Regenschirm=umbrella|der Schlafanzug=pyjamas|die Unterwäsche=underwear|der Badeanzug=swimsuit|die Badehose=swimming trunks|die Größe=size|die Baumwolle=cotton|die Wolle=wool|das Leder=leather|die Seide=silk|eng=tight|modern=modern|altmodisch=old-fashioned|elegant=elegant|anziehen=to put on|ausziehen=to take off|anprobieren=to try on|passen=to fit|die Mode=fashion|die Umkleidekabine=changing room|der Verkäufer=shop assistant (m)|die Verkäuferin=shop assistant (f)|umtauschen=to exchange|der Knopf=button|der Reißverschluss=zip"],
+arzt:['Körper und Gesundheit','Body and health',"der Hals=neck / throat|die Nase=nose|der Mund=mouth|der Zahn=tooth|die Zunge=tongue|das Gesicht=face|die~ Haare=hair|die Schulter=shoulder|der Finger=finger|der Daumen=thumb|das Knie=knee|der Zeh=toe|das Herz=heart|der Magen=stomach|die Haut=skin|das Blut=blood|der Knochen=bone|die Erkältung=cold (illness)|der Husten=cough|der Schnupfen=runny nose|das Fieber=fever|die~ Kopfschmerzen=headache|die~ Bauchschmerzen=stomach ache|die Grippe=flu|die Allergie=allergy|die Verletzung=injury|die Tablette=tablet|das Medikament=medicine|das Rezept=prescription / recipe|die Praxis=surgery (practice)|die Krankenkasse=health insurance|der Patient=patient (m)|die Patientin=patient (f)|der Pfleger=nurse (m)|die Pflegerin=nurse (f)|der Zahnarzt=dentist|der Arzt=doctor (m)|die Ärztin=doctor (f)|wehtun=to hurt|husten=to cough|sich ausruhen=to rest|Gute Besserung!=Get well soon!|untersuchen=to examine|die Notaufnahme=A&E / emergency room|der Krankenwagen=ambulance|das Pflaster=plaster"],
+rest:['Küche und Gerichte','Cooking and dishes',"die Vorspeise=starter|das Hauptgericht=main course|die Nachspeise=dessert|das Gericht=dish|das Getränk=drink|das Schnitzel=schnitzel|der Braten=roast|die Bratwurst=fried sausage|der Kartoffelsalat=potato salad|das Steak=steak|die Soße=sauce|die Pfanne=frying pan|der Topf=pot|der Ofen=oven|der Herd=cooker / stove|der Kühlschrank=fridge|die Mikrowelle=microwave|die Zutat=ingredient|schneiden=to cut|braten=to fry|grillen=to grill|mischen=to mix|probieren=to taste / try|scharf=spicy|sauer=sour|bitter=bitter|fettig=greasy|vegetarisch=vegetarian|vegan=vegan|reservieren=to reserve|die Reservierung=reservation|der Koch=cook (m)|die Köchin=cook (f)|satt=full (not hungry)|Guten Appetit!=Enjoy your meal!|Zahlen, bitte!=Can I pay, please?|zusammen oder getrennt?=together or separately?|das Menü=set menu|die Spezialität=speciality|empfehlen=to recommend|die Portion=portion|das Besteck=cutlery|würzen=to season|das Gewürz=spice|schälen=to peel"],
+hotel:['Wohnen und Haushalt','Home and household',"das Sofa=sofa|der Sessel=armchair|das Regal=shelf|die Kommode=chest of drawers|der Teppich=carpet / rug|der Spiegel=mirror|das Kissen=cushion / pillow|die Decke=blanket / ceiling|der Boden=floor|die Wand=wall|die Treppe=stairs|der Aufzug=lift|der Keller=cellar|der Balkon=balcony|der Garten=garden|die Garage=garage|das Wohnzimmer=living room|das Schlafzimmer=bedroom|das Kinderzimmer=children's room|der Flur=hallway|die Toilette=toilet|die Dusche=shower|die Badewanne=bathtub|das Waschbecken=washbasin|die Waschmaschine=washing machine|die Spülmaschine=dishwasher|der Müll=rubbish|die Heizung=heating|die Miete=rent|der Vermieter=landlord|der Mieter=tenant|die Rezeption=reception|das Einzelzimmer=single room|das Doppelzimmer=double room|die Übernachtung=overnight stay|der Stock=floor / storey|einziehen=to move in|umziehen=to move house|staubsaugen=to vacuum|möbliert=furnished|die~ Nebenkosten=additional costs|der Hausschlüssel=house key|das Licht anmachen=to turn on the light|die Steckdose=socket|der Vorhang=curtain"],
+clara:['Hobbys, Sport, Musik','Hobbies, sport and music',"der Fußball=football|das Tennis=tennis|der Volleyball=volleyball|der Basketball=basketball|das Skifahren=skiing|das Radfahren=cycling|das Joggen=jogging|das Yoga=yoga|das Schach=chess|das Spiel=game / match|der Verein=club|die Mannschaft=team|gewinnen=to win|verlieren=to lose|trainieren=to train|das Training=training|das Instrument=instrument|die Gitarre=guitar|das Klavier=piano|die Geige=violin|die Trommel=drum|das Lied=song|das Konzert=concert|die Band=band|der Film=film|das Theater=theatre|die Ausstellung=exhibition|das Hobby=hobby|basteln=to do crafts|joggen=to jog|klettern=to climb|angeln=to fish|segeln=to sail|reiten=to ride (a horse)|Ski fahren=to ski|Rad fahren=to cycle|ins Kino gehen=to go to the cinema|sich treffen=to meet up|der Ausflug=outing / trip|Spaß machen=to be fun|Lust haben=to feel like it|das Picknick=picnic|der Sänger=singer (m)|die Sängerin=singer (f)|das Stadion=stadium|der Fan=fan"],
+akk:['Medien und Kommunikation','Media and communication',"das Handy=mobile phone|das Telefon=telephone|der Laptop=laptop|das Tablet=tablet (computer)|der Bildschirm=screen|die Tastatur=keyboard|das Internet=internet|die E-Mail=e-mail|die Nachricht=message|der Brief=letter|die Postkarte=postcard|die Briefmarke=stamp (postage)|das Paket=parcel|die Zeitschrift=magazine|die Webseite=website|das Passwort=password|die App=app|das Foto=photo|das Video=video|das Radio=radio|der Fernseher=TV set|die Sendung=programme|die~ Nachrichten=the news|der Autor=author (m)|die Autorin=author (f)|der Titel=title|das Kapitel=chapter|das Gedicht=poem|der Bibliotheksausweis=library card|zurückgeben=to give back|schicken=to send|bekommen=to receive / get|herunterladen=to download|drucken=to print|der Drucker=printer|speichern=to save (data)|löschen=to delete|online=online|der Absender=sender|der Empfänger=recipient|die Seite umblättern=to turn the page|der Kommentar=comment|teilen=to share|die Werbung=advertising|der Bericht=report"],
+modal:['Verkehr und Reisen','Transport and travel',"die U-Bahn=underground (train)|die S-Bahn=suburban train|der Fahrer=driver|der Fahrgast=passenger|der Fahrschein=ticket (travel)|die Monatskarte=monthly pass|die Endstation=last stop|umsteigen=to change (trains)|einsteigen=to get on|aussteigen=to get off|der Koffer=suitcase|der Pass=passport|der Ausweis=ID card|die Reise=journey|der Urlaub=holiday|das Ausland=abroad|der Tourist=tourist|die Grenze=border|der Zoll=customs|der Stau=traffic jam|die Autobahn=motorway|die Tankstelle=petrol station|das Benzin=petrol|parken=to park|der Parkplatz=car park / parking space|der Führerschein=driving licence|die Panne=breakdown|der Unfall=accident|der Flug=flight|landen=to land|starten=to take off / start|das Gepäck=luggage|der Schalter=counter|die Bordkarte=boarding pass|buchen=to book|verpassen=to miss|erreichen=to reach / catch|die Verbindung=connection|direkt=direct|unterwegs=on the way|die Fahrt=ride / drive|der Sicherheitsgurt=seat belt|die Fähre=ferry|die Rückfahrt=return journey"],
+trenn:['Ämter und noch mehr Verben','Offices and more separable verbs',"das Formular=form|die Unterschrift=signature|unterschreiben=to sign|ausfüllen=to fill in|anmelden=to register|abmelden=to deregister|der Antrag=application|das Amt=office (public)|die Behörde=authority|die Gebühr=fee|der Personalausweis=identity card|die Wartenummer=queue number|die~ Öffnungszeiten=opening hours|geöffnet=open (for business)|der Bürgermeister=mayor|der Bürger=citizen|das Visum=visa|aufmachen=to open|zumachen=to close|anfangen=to start|aufhören=to stop|ausgehen=to go out|zurückkommen=to come back|vorbereiten=to prepare|einschlafen=to fall asleep|aufwachen=to wake up|ausschalten=to switch off|einschalten=to switch on|anmachen=to turn on|ausmachen=to turn off / arrange|abholen=to pick up|vorstellen=to introduce|zuhören=to listen|weggehen=to go away|zurückrufen=to call back|mitbringen=to bring along|aussehen=to look (appear)|stattfinden=to take place|teilnehmen=to take part|nachfragen=to enquire|absagen=to cancel|zusagen=to accept (an invitation)|der Stempel=stamp (rubber)"],
+dativ:['In der Stadt','Around town',"die Stadtmitte=city centre|das Zentrum=centre|der Stadtteil=district|die Altstadt=old town|der Dom=cathedral|das Schloss=palace|der Turm=tower|das Denkmal=monument|die Fußgängerzone=pedestrian zone|das Einkaufszentrum=shopping centre|das Kaufhaus=department store|die Buchhandlung=bookshop|die Metzgerei=butcher's|der Kiosk=kiosk|der Geldautomat=cash machine|das Hotel=hotel|die Jugendherberge=youth hostel|die Touristeninformation=tourist information|die Sehenswürdigkeit=sight (attraction)|die Führung=guided tour|der Eintritt=admission|die Eintrittskarte=entrance ticket|der Bürgersteig=pavement|die Gasse=alley|die Hauptstraße=main street|der Hafen=harbour|die Fabrik=factory|die Firma=company|das Büro=office|das Gebäude=building|das Hochhaus=high-rise|in der Nähe=nearby|um die Ecke=round the corner|entlang=along|durch=through|gegen=against|ohne=without|für=for|seit=since / for|ab=from (time)|bis=until|außer=except|innen=inside|außen=outside|die Brücke überqueren=to cross the bridge|der Zebrastreifen=zebra crossing"],
+plural:['Einkaufen und Geld','Shopping and money',"das Geld=money|die Münze=coin|der Schein=banknote|das Portemonnaie=wallet|die Kreditkarte=credit card|bar=in cash|der Preis=price|der Rabatt=discount|das Sonderangebot=special offer|günstig=good value|kostenlos=free of charge|die Quittung=receipt|der Laden=shop|der Kunde=customer (m)|die Kundin=customer (f)|der Markt=market|die Menge=quantity|die Hälfte=half|das Paar=pair|der Korb=basket|die Schachtel=box|der Sack=sack|die Kiste=crate|der Strauß=bouquet|die Rose=rose|die Tulpe=tulip|die Sonnenblume=sunflower|wiegen=to weigh|zählen=to count|ausgeben=to spend|sparen=to save (money)|verkaufen=to sell|der Wochenmarkt=weekly market|regional=regional / local|die Waage=scales|die~ Kosten=costs|Wie viel kostet das?=How much does that cost?|Das ist zu teuer.=That's too expensive.|Ich nehme es.=I'll take it.|genug=enough|weniger=less|viele=many|wenige=few|alle=all|beide=both|jeder=every"],
+/* B1 */
+wetter:['Klima und Umwelt','Climate and environment',"der Himmel=sky|der Sturm=storm|der Hagel=hail|der Blitz=lightning|der Donner=thunder|die Hitze=heat|die Kälte=cold (noun)|die Temperatur=temperature|der Grad=degree|das Klima=climate|der Klimawandel=climate change|die Umwelt=environment|der Umweltschutz=environmental protection|die Luft=air|die Verschmutzung=pollution|recyceln=to recycle|die Energie=energy|die Sonnenenergie=solar energy|der Strom=electricity|die Trockenheit=drought|die Überschwemmung=flood|die Lawine=avalanche|der Wetterbericht=weather report|die Vorhersage=forecast|sonnig=sunny|bewölkt=cloudy|regnerisch=rainy|windig=windy|neblig=foggy|feucht=humid|mild=mild|eisig=icy|frieren=to freeze|schwitzen=to sweat|scheinen=to shine|Es donnert.=It's thundering.|Es blitzt.=There's lightning.|das Glatteis=black ice|die Jahreszeit=season|der Tropfen=drop|schmelzen=to melt|die Nachhaltigkeit=sustainability|nachhaltig=sustainable|der Abfall=waste|die Erderwärmung=global warming"],
+natur:['Pflanzen und Landschaft','Plants and landscape',"die Pflanze=plant|der Busch=bush|das Gras=grass|die Wurzel=root|der Ast=branch|der Zweig=twig|die Blüte=blossom|die Eiche=oak|die Buche=beech|die Tanne=fir|die Kiefer=pine|die Rinde=bark (tree)|das Moos=moss|der Farn=fern|die Beere=berry|der Hügel=hill|das Gebirge=mountain range|die Höhle=cave|der Wasserfall=waterfall|die Quelle=spring (source)|der Bach=stream|die Insel=island|die Küste=coast|das Meer=sea|der Strand=beach|die Wüste=desert|der Dschungel=jungle|die Landschaft=landscape|die Aussicht=view|der Nationalpark=national park|der Naturschutz=nature conservation|die Spur=track / trace|das Nest=nest|der Specht=woodpecker|der Adler=eagle|der Falke=falcon|der Luchs=lynx|das Wildschwein=wild boar|der Dachs=badger|wachsen=to grow|blühen=to bloom|pflücken=to pick|gießen=to water|die Erde=earth|der Sonnenaufgang=sunrise|der Sonnenuntergang=sunset"],
+arbeit:['Büro und Wirtschaft','Office and economy',"das Unternehmen=company|der Arbeitgeber=employer|der Arbeitnehmer=employee|der Mitarbeiter=staff member (m)|die Mitarbeiterin=staff member (f)|die Abteilung=department|die Besprechung=meeting|das Projekt=project|die Aufgabe=task|die Verantwortung=responsibility|die Frist=deadline|der Vertrag=contract|die Probezeit=probationary period|die Überstunde=hour of overtime|die Teilzeit=part-time|die Vollzeit=full-time|die Kündigung=notice / dismissal|arbeitslos=unemployed|die Ausbildung=vocational training|das Praktikum=internship|der Abschluss=qualification / degree|die Fähigkeit=skill|die Kenntnis=knowledge|die Gewerkschaft=trade union|der Umsatz=turnover|der Gewinn=profit|die Wirtschaft=economy|die Branche=sector / industry|die Konferenz=conference|die Präsentation=presentation|die Tabelle=table / spreadsheet|verdienen=to earn|sich bewerben=to apply|einstellen=to hire|entlassen=to dismiss|leiten=to lead / manage|organisieren=to organise|verhandeln=to negotiate|die Karriere=career|selbstständig=self-employed|das Homeoffice=working from home|der Feierabend=end of the working day|der Kollege=colleague (m)|die Geschäftsreise=business trip|das Ziel=goal"],
+ben:['Gefühle und Beziehungen','Feelings and relationships',"die Freude=joy|die Angst=fear|die Wut=anger|die Trauer=grief|die Hoffnung=hope|die Sorge=worry|der Stress=stress|die Einsamkeit=loneliness|die Eifersucht=jealousy|das Vertrauen=trust|die Geduld=patience|der Mut=courage|die Neugier=curiosity|zufrieden=content|unzufrieden=dissatisfied|ängstlich=anxious|mutig=brave|neugierig=curious|geduldig=patient|ungeduldig=impatient|ehrlich=honest|höflich=polite|unhöflich=rude|großzügig=generous|egoistisch=selfish|selbstbewusst=self-confident|schüchtern=shy|zuverlässig=reliable|eifersüchtig=jealous|verliebt=in love|einsam=lonely|erleichtert=relieved|begeistert=enthusiastic|verwirrt=confused|die Beziehung=relationship|die Freundschaft=friendship|der Streit=argument|sich streiten=to argue|sich entschuldigen=to apologise|sich freuen=to be pleased|sich ärgern=to be annoyed|vermissen=to miss (someone)|vertrauen=to trust|lächeln=to smile|umarmen=to hug|die Stimmung=mood|das Gefühl=feeling"],
+perfekt:['Geschichte und Kultur','History and culture',"das Mittelalter=Middle Ages|der Ritter=knight|der Graf=count|die Gräfin=countess|der Kaiser=emperor|die Königin=queen|der Prinz=prince|die Prinzessin=princess|die Mauer=wall (outer)|der Graben=moat / ditch|das Schwert=sword|die Rüstung=armour|der Krieg=war|der Frieden=peace|das Jahrhundert=century|das Jahrzehnt=decade|die Vergangenheit=past|die Gegenwart=present (time)|die Zukunft=future|die Tradition=tradition|die Kultur=culture|das Fest=festival|der Brauch=custom|die Erfindung=invention|der Erfinder=inventor|die Entdeckung=discovery|entdecken=to discover|erfinden=to invent|bauen=to build|erobern=to conquer|herrschen=to rule|die Ruine=ruin|die Epoche=era|die Revolution=revolution|die Demokratie=democracy|die Regierung=government|die Wahl=election / choice|das Gesetz=law|die Gesellschaft=society|das Volk=people / nation|berühmt=famous|historisch=historical|damals=back then|früher=in the past|ehemalig=former|die Burgmauer=castle wall"],
+novak:['Wissenschaft und Technik','Science and technology',"die Wissenschaft=science|der Wissenschaftler=scientist (m)|die Wissenschaftlerin=scientist (f)|die Forschung=research|das Experiment=experiment|das Ergebnis=result|die~ Daten=data|die Methode=method|die Theorie=theory|die Messung=measurement|messen=to measure|beobachten=to observe|beweisen=to prove|analysieren=to analyse|das Labor=laboratory|das Mikroskop=microscope|die Technik=technology|die Maschine=machine|der Roboter=robot|der Motor=motor / engine|der Sensor=sensor|die Batterie=battery|das Kabel=cable|die Software=software|programmieren=to program|die Physik=physics|die Chemie=chemistry|die Mathematik=mathematics|die Medizin=medicine (field)|die Entwicklung=development|entwickeln=to develop|der Fortschritt=progress|die Lösung=solution|das Problem=problem|die Hypothese=hypothesis|der Versuch=attempt / trial|genau=exact|wissenschaftlich=scientific|digital=digital|die künstliche Intelligenz=artificial intelligence|nachts=at night|aktiv=active|die Tierart=species|die Kamera=camera|die Probe=sample|veröffentlichen=to publish"],
+frida:['Kunst und Beschreibung','Art and description',"das Gemälde=painting|der Maler=painter (m)|die Malerin=painter (f)|die Leinwand=canvas|die Skulptur=sculpture|das Kunstwerk=work of art|die Galerie=gallery|der Stil=style|das Motiv=motif|der Vordergrund=foreground|der Hintergrund=background|die Mitte=middle|der Rand=edge|die Perspektive=perspective|der Schatten=shadow|das Licht=light|der Kontrast=contrast|realistisch=realistic|abstrakt=abstract|farbenfroh=colourful|blass=pale|kräftig=strong / vivid|zart=delicate|glänzend=shiny|matt=matt|durchsichtig=transparent|riesig=huge|winzig=tiny|schmal=narrow|flach=flat|steil=steep|glatt=smooth|rau=rough|spitz=pointed|seltsam=strange|merkwürdig=odd|wunderschön=gorgeous|beeindruckend=impressive|friedlich=peaceful|lebendig=lively|darstellen=to depict|beschreiben=to describe|wirken=to seem / have an effect|betrachten=to look at|die Spiegelung=reflection|der Rahmen=frame"],
+grete:['Märchen und Literatur','Fairy tales and literature',"die Hexe=witch|der Zauberer=wizard|die Fee=fairy|der Drache=dragon|der Riese=giant|der Zwerg=dwarf|der Zauber=magic spell|der Schatz=treasure|die Krone=crown|der Thron=throne|der Held=hero|die Heldin=heroine|der Bösewicht=villain|das Abenteuer=adventure|die Sage=legend|die Erzählung=tale|der Erzähler=narrator|die Figur=character|die Handlung=plot|das Ende=end|der Anfang=beginning|der Fluch=curse|der Wunsch=wish|das Rätsel=riddle|das Geheimnis=secret|zaubern=to do magic|verwandeln=to transform|retten=to rescue|fliehen=to flee|kämpfen=to fight|sich verirren=to get lost|verschwinden=to disappear|erzählen=to tell|plötzlich=suddenly|schließlich=finally|einmal=once|danach=afterwards|böse=evil|tapfer=brave|unglücklich=unhappy|ewig=eternal|zauberhaft=enchanting|die Stiefmutter=stepmother"],
+sepp:['Berge und Abenteuer','Mountains and adventure',"die Wanderung=hike|der Wanderer=hiker|die Wanderkarte=hiking map|der Wanderweg=hiking trail|der Bergführer=mountain guide|das Seil=rope|der Helm=helmet|die Ausrüstung=equipment|der Schlafsack=sleeping bag|die Taschenlampe=torch|der Kompass=compass|die Höhe=altitude / height|der Aufstieg=ascent|der Abstieg=descent|die Seilbahn=cable car|der Gletscher=glacier|die Gefahr=danger|der Notfall=emergency|die Erschöpfung=exhaustion|die Strecke=route / distance|der Kilometer=kilometre|der Meter=metre|schwindelfrei=not afraid of heights|anstrengend=strenuous|erschöpft=exhausted|atemberaubend=breathtaking|am höchsten=highest|am schnellsten=fastest|am meisten=most|genauso … wie=just as … as|kleiner=smaller|jünger=younger|länger=longer|stärker=stronger|wärmer=warmer|kälter=colder|teurer=more expensive|lieber=rather|am liebsten=most of all (favourite)|besteigen=to climb (a mountain)|übernachten=to stay overnight|die Unterkunft=accommodation|der Bergsteiger=mountaineer|die Alm=alpine pasture|das Gipfelkreuz=summit cross"]
+};
+
+/* ---------- helpers ---------- */
+const LV_N={A1:'Kleindorf',A2:'Neustadt',B1:'Falkenwald'};
+const W2=a=>({de:a[0],en:a[1],art:a[2]||'',pl:a[3]?1:0});
+LESSONS.forEach(n=>{n.words=n.words.map(W2);n.dir=0});GUARDS.forEach(g=>g.dir=0);
+CARDS.forEach((c,i)=>{c.w=W2(c.w);c.lv=i<10?'A1':i<14?'A2':'B1'});
+const NPCS=[...LESSONS,...GUARDS];
+const lab=w=>(w.art?w.art+' ':'')+w.de;
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+const labH=w=>w.art&&!w.pl?`<span class="${w.art}">${w.art}</span> ${esc(w.de)}`:esc(lab(w));
+const LV_OF={};LESSONS.forEach(n=>n.words.forEach(w=>LV_OF[lab(w)]=n.lv));CARDS.forEach(c=>LV_OF[lab(c.w)]=c.lv);
+const ALLW=[...LESSONS.flatMap(n=>n.words),...CARDS.map(c=>c.w)];
+const SEEN=new Set(ALLW.map(lab));
+LESSONS.forEach(n=>{const p=PACKS[n.id];n.pack={t:p[0],te:p[1],words:[]};p[2].split('|').forEach(e=>{const i=e.indexOf('=');if(i<0)return;let de=e.slice(0,i).trim(),art='',pl=0;const m=de.match(/^(der|die|das)(~?) (.+)$/);if(m){art=m[1];pl=m[2]?1:0;de=m[3]}const w={de,en:e.slice(i+1).trim(),art,pl},l=lab(w);if(SEEN.has(l))return;SEEN.add(l);n.pack.words.push(w);LV_OF[l]=n.lv;ALLW.push(w)})});
+const TOTAL_W=ALLW.length;
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+
+/* ---------- state ---------- */
+const KEY='wortreise-v2',KEY1='wortreise-v1';
+let S={v:2,px:15.5,py:19.8,dir:0,learned:{},stamps:{},taler:0,picked:{},showEn:true,sound:true,gates:{},gram:{},region:'A1',m:{},packs:{}};
+let hasSave=false;
+try{let j=JSON.parse(localStorage.getItem(KEY)||'null');if(!j){j=JSON.parse(localStorage.getItem(KEY1)||'null');if(j){j.v=2}}if(j){S=Object.assign(S,j);hasSave=true}}catch(e){}
+let noSave=false;let IN_FRAME=true;try{IN_FRAME=window.self!==window.top}catch(e){}const CAN_FILE=!IN_FRAME&&!window.Capacitor;
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+const save=()=>{if(noSave)return;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const stampsIn=lv=>LESSONS.filter(n=>n.lv===lv&&S.stamps[n.id]).length;
+const regionOpen=lv=>lv==='A1'||(lv==='A2'&&S.gates.city)||(lv==='B1'&&S.gates.forest);
+
+/* ---------- map ---------- */
+const TS=16,MW=80,MH=60,G=0,P=1,WA=2,T=3,FL=4,BR=5,PV=6,D=7,R=8,SN=9,PI=10;
+const tile=[],solid=[];
+let seed=7;const rnd=()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const regionAt=(x,y)=>y>=29?'B1':x>=40?'A2':'A1';
+const baseOf=(x,y)=>{const r=regionAt(x,y);return r==='A2'?PV:G};
+for(let y=0;y<MH;y++){tile[y]=[];solid[y]=[];for(let x=0;x<MW;x++){const r=regionAt(x,y);let t;
+ if(r==='A1'){t=rnd()<.07?FL:G;if(rnd()<.06)t=T}
+ else if(r==='A2'){t=PV}
+ else{t=rnd()<.05?FL:G;if(rnd()<.36)t=PI}
+ tile[y][x]=t}}
+const setR=(x0,y0,x1,y1,t)=>{for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(x>=0&&y>=0&&x<MW&&y<MH)tile[y][x]=t};
+const BLD=[
+ {x:4,y:5,w:6,h:4,door:7,sign:'Bäckerei',roof:'#b5482f',wall:'#f3e2b8'},
+ {x:20,y:3,w:9,h:5,door:24,sign:'Bahnhof',roof:'#3b4d6b',wall:'#e9dcc4',clock:1},
+ {x:4,y:20,w:7,h:5,door:7,sign:'Schule',roof:'#7a3e7a',wall:'#f1e6cf'},
+ {x:20,y:20,w:7,h:4,door:23,sign:'Café',roof:'#2f6b4f',wall:'#f6e9c9',awning:1},
+ {x:34,y:5,w:5,h:4,door:36,sign:'Bauernhof',roof:'#9a2f2f',wall:'#ead6a8'},
+ {x:43,y:9,w:6,h:4,door:46,sign:'Supermarkt',style:'city',roof:'#c23b3b',wall:'#f2efe8'},
+ {x:53,y:9,w:6,h:4,door:56,sign:'Mode',style:'city',roof:'#7a4fa0',wall:'#f0e1ec'},
+ {x:63,y:9,w:6,h:4,door:66,sign:'Arztpraxis',style:'city',roof:'#2f7fa8',wall:'#eef5f8'},
+ {x:72,y:8,w:5,h:5,door:74,sign:'Hotel',style:'city',roof:'#3b3b4a',wall:'#e9d9b0'},
+ {x:43,y:18,w:6,h:4,door:46,sign:'Restaurant',style:'city',roof:'#8a3a2a',wall:'#f3e2b8',awning:1},
+ {x:63,y:18,w:6,h:4,door:66,sign:'Bibliothek',style:'city',roof:'#4a5a3a',wall:'#e8e4d8'},
+ {x:72,y:17,w:5,h:5,door:74,sign:'Rathaus',style:'city',roof:'#5a3a2a',wall:'#efe3c8',clock:1},
+ {x:8,y:33,w:10,h:5,door:12,sign:'Burg',style:'stone'},
+ {x:38,y:33,w:6,h:4,door:41,sign:'Forschung',style:'wood',roof:'#3a5a3a',wall:'#c89a62'},
+ {x:48,y:33,w:6,h:4,door:51,sign:'Büro',style:'city',roof:'#44506a',wall:'#e6e8ec'},
+ {x:62,y:42,w:5,h:4,door:64,sign:'Berghütte',style:'wood',roof:'#5a3a22',wall:'#b07a45'}
+];
+BLD.forEach(b=>{for(let y=b.y-1;y<=b.y+b.h;y++)for(let x=b.x-1;x<=b.x+b.w;x++)if(x>=0&&y>=0&&x<MW&&y<MH)tile[y][x]=baseOf(x,y)});
+// city park + trees in rows
+setR(41,2,77,6,G);for(let x=41;x<=77;x++)for(let y=2;y<=6;y++){const r=rnd();if(r<.08)tile[y][x]=FL;else if(r<.2)tile[y][x]=T}
+// separators & border
+for(let y=0;y<=27;y++){tile[y][39]=T;tile[y][40]=T}
+for(let x=0;x<MW;x++)for(let y=27;y<=30;y++)if(y>=28)tile[y][x]=y===28&&x<40?T:PI;
+for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(x<2||y<2||x>=MW-2||y>=MH-2)tile[y][x]=y>=29?PI:T;
+// village
+setR(31,2,32,27,WA);
+setR(2,15,41,16,P);setR(15,2,16,27,P);setR(11,11,20,20,P);setR(31,15,32,16,BR);
+setR(7,9,7,14,P);setR(24,8,24,14,P);setR(36,9,36,14,P);
+setR(7,25,7,26,P);setR(7,26,15,26,P);setR(23,24,23,26,P);setR(16,26,23,26,P);setR(30,17,30,21,P);
+// city streets
+setR(41,15,77,16,P);setR(41,24,77,25,P);setR(50,2,51,27,P);setR(60,2,61,30,P);setR(70,2,71,27,P);setR(52,17,59,23,P);
+setR(46,13,46,14,P);setR(56,13,56,14,P);setR(66,13,66,14,P);setR(74,13,74,14,P);setR(46,22,46,23,P);setR(66,22,66,23,P);setR(74,22,74,23,P);
+// forest: mountains, snow, lake, paths
+setR(67,31,77,57,R);setR(70,33,76,38,SN);
+for(let y=36;y<=50;y++)for(let x=16;x<=34;x++){const dx=(x-25)/7.4,dy=(y-42)/4.4;if(dx*dx+dy*dy<=1)tile[y][x]=WA}
+setR(60,31,61,48,D);setR(6,47,69,48,D);setR(12,38,12,46,D);setR(12,39,19,39,D);setR(41,37,41,46,D);setR(51,37,51,46,D);setR(47,49,47,54,D);setR(64,46,64,46,D);
+setR(68,36,69,48,D);setR(68,36,76,37,SN);
+const isTree=t=>t===T||t===PI;
+[...NPCS,...CARDS,{x:15.5,y:19.5},{x:34.5,y:12.5},{x:36.5,y:12.5},{x:44.5,y:40.6}].forEach(o=>{const cx=o.x|0,cy=o.y|0;for(let y=cy-1;y<=cy+1;y++)for(let x=cx-1;x<=cx+1;x++){if(x>1&&y>1&&x<MW-2&&y<MH-2&&isTree(tile[y][x])&&!(x>=39&&x<=40&&y<=27)&&!(y>=28&&y<=30))tile[y][x]=regionAt(x,y)==='A2'?PV:G}});
+for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const t=tile[y][x];solid[y][x]=isTree(t)||t===WA||t===R}
+BLD.forEach(b=>{for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)solid[y][x]=true});
+const FOUNT={x:15,y:15};[[15,15],[16,15],[15,16],[16,16]].forEach(([x,y])=>solid[y][x]=true);
+const BENCH=[[12,12],[19,12]];BENCH.forEach(([x,y])=>solid[y][x]=true);
+const STALLS=[{x:52,y:18,c:'#d64545'},{x:56,y:18,c:'#2e9a4f'}];STALLS.forEach(s=>{solid[s.y][s.x]=solid[s.y][s.x+1]=true});
+const TENTS=[{x:44,y:53,c:'#e07a2a'},{x:49,y:53,c:'#3c78c8'}];TENTS.forEach(s=>{solid[s.y][s.x]=solid[s.y][s.x+1]=true});
+const GATES={city:[[40,15],[40,16]],forest:[[60,29],[61,29]]};
+function applyGates(){for(const k in GATES)GATES[k].forEach(([x,y])=>solid[y][x]=!S.gates[k])}
+applyGates();
+const ANIMALS=[{x:34.5,y:12.8,k:'cow'},{x:36.8,y:13.2,k:'hen'},{x:44.5,y:40.6,k:'fox'}];
+
+/* ---------- offscreen map ---------- */
+const off=document.createElement('canvas');off.width=MW*TS;off.height=MH*TS;const oc=off.getContext('2d');
+const px=(c,x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
+function grass(X,Y,dark){px(oc,X,Y,16,16,dark?'#5fae44':'#6dbb48');for(let i=0;i<6;i++)px(oc,X+(rnd()*15|0),Y+(rnd()*14|0),1,2,rnd()<.5?'#55a038':'#87cf5e')}
+seed=99;
+for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){
+ const t=tile[y][x],X=x*TS,Y=y*TS,dk=y>=29;
+ if(t===G||t===FL||t===T||t===PI)grass(X,Y,dk);
+ if(t===FL)for(let i=0;i<3;i++){const fx=X+2+(rnd()*10|0),fy=Y+2+(rnd()*10|0),col=['#ffffff','#ffd84a','#ff7a9a','#b48cff'][rnd()*4|0];px(oc,fx,fy+1,3,1,col);px(oc,fx+1,fy,1,3,col);px(oc,fx+1,fy+1,1,1,'#f2a83d')}
+ if(t===P){px(oc,X,Y,16,16,'#d8c79f');for(let j=0;j<4;j++){const y0=Y+j*4;px(oc,X,y0+3,16,1,'#bfae84');const o=(j+y)%2?4:0;for(let k=0;k<3;k++){const xl=X+o+k*8;if(xl<X+16)px(oc,xl,y0,1,3,'#bfae84')}px(oc,X+(rnd()*14|0),y0+1,2,1,'#e6d8b4')}}
+ if(t===PV){px(oc,X,Y,16,16,'#cfc9be');px(oc,X,Y+7,16,1,'#bab3a7');px(oc,X,Y+15,16,1,'#bab3a7');px(oc,X+((y%2)?4:12),Y,1,7,'#bab3a7');px(oc,X+((y%2)?12:4),Y+8,1,7,'#bab3a7');if(rnd()<.3)px(oc,X+(rnd()*13|0),Y+(rnd()*13|0),2,1,'#ddd8cf')}
+ if(t===D){px(oc,X,Y,16,16,'#b88a55');for(let i=0;i<5;i++)px(oc,X+(rnd()*15|0),Y+(rnd()*15|0),2,1,rnd()<.5?'#a0743f':'#c99d68')}
+ if(t===SN){px(oc,X,Y,16,16,'#eef3f7');for(let i=0;i<4;i++)px(oc,X+(rnd()*15|0),Y+(rnd()*15|0),2,1,'#d3e0ea')}
+ if(t===R){px(oc,X,Y,16,16,'#8b8f96');px(oc,X,Y,16,3,'#a2a6ad');for(let i=0;i<3;i++){const cx=X+(rnd()*12|0),cy=Y+4+(rnd()*9|0);px(oc,cx,cy,4,1,'#6e727a');px(oc,cx+3,cy+1,1,2,'#6e727a')}if(rnd()<.25){px(oc,X+3,Y+5,9,7,'#7c8088');px(oc,X+4,Y+5,7,2,'#9ca0a7')}}
+ if(t===WA){px(oc,X,Y,16,16,'#3d8ad6');for(let i=0;i<3;i++)px(oc,X+(rnd()*11|0),Y+(rnd()*15|0),5,1,'#6bb0ec');
+  const nb=(dx,dy)=>{const v=(tile[y+dy]||[])[x+dx];return v===WA||v===BR};if(!nb(-1,0))px(oc,X,Y,2,16,'#2f6db0');if(!nb(1,0))px(oc,X+14,Y,2,16,'#2f6db0');if(!nb(0,-1))px(oc,X,Y,16,2,'#2f6db0');if(!nb(0,1))px(oc,X,Y+14,16,2,'#2f6db0')}
+ if(t===BR){px(oc,X,Y,16,16,'#a8743f');for(let i=0;i<16;i+=4)px(oc,X+i,Y,1,16,'#80552d');if(y===15)px(oc,X,Y,16,3,'#5e3d1f');if(y===16)px(oc,X,Y+13,16,3,'#5e3d1f')}
+ if(t===T){px(oc,X+3,Y+13,10,2,'rgba(0,0,0,.2)');px(oc,X+6,Y+10,4,5,'#6b4426');for(let dy=-6;dy<=5;dy++)for(let dx=-6;dx<=6;dx++){const d=dx*dx+dy*dy;if(d<=34){let c=(dx+dy<-4)?'#5cb84a':(d>24?'#2a6b2d':'#3f9a3c');if(rnd()<.08)c='#2f7d32';px(oc,X+8+dx,Y+7+dy,1,1,c)}}}
+ if(t===PI){px(oc,X+3,Y+14,10,2,'rgba(0,0,0,.22)');px(oc,X+7,Y+12,2,3,'#5a3a20');for(let r=0;r<12;r++){const w=Math.min(13,2+((r%4)*2)+(r>>2)*2);px(oc,X+8-(w>>1),Y+1+r,w,1,r%4===0?'#2c7a43':(r%4===3?'#16492a':'#1f5e34'))}px(oc,X+7,Y+2,1,3,'#3f9a55')}
+}
+{const X=FOUNT.x*TS,Y=FOUNT.y*TS;px(oc,X+2,Y+4,28,26,'#9aa0a8');px(oc,X+4,Y+2,24,28,'#9aa0a8');px(oc,X+5,Y+5,22,22,'#3d8ad6');px(oc,X+6,Y+6,8,2,'#6bb0ec');px(oc,X+13,Y+12,6,8,'#c4c9cf');px(oc,X+2,Y+28,28,2,'#7a8088')}
+BENCH.forEach(([x,y])=>{const X=x*TS,Y=y*TS;px(oc,X+1,Y+5,14,3,'#8a5a2f');px(oc,X+1,Y+9,14,3,'#a8743f');px(oc,X+2,Y+12,2,3,'#5e3d1f');px(oc,X+12,Y+12,2,3,'#5e3d1f')});
+STALLS.forEach(s=>{const X=s.x*TS,Y=s.y*TS;px(oc,X+1,Y+8,30,8,'#8a5a2f');px(oc,X+1,Y+8,30,2,'#a8743f');for(let i=0;i<10;i++)px(oc,X+3+i*3,Y+10,2,2,['#d64545','#f2b33d','#2e9a4f','#e07a2a'][i%4]);for(let i=0;i<8;i++)px(oc,X+i*4,Y,4,6,i%2?'#fff':s.c);px(oc,X+1,Y+6,2,4,'#5e3d1f');px(oc,X+29,Y+6,2,4,'#5e3d1f')});
+TENTS.forEach(s=>{const X=s.x*TS,Y=s.y*TS;for(let r=0;r<14;r++){const w=4+r*2;px(oc,X+16-w/2,Y+2+r,w,1,r%3?s.c:'rgba(0,0,0,.15)')}px(oc,X+14,Y+8,4,8,'#2a1d14');px(oc,X+4,Y+15,24,1,'rgba(0,0,0,.25)')});
+BLD.forEach(b=>{
+ const X=b.x*TS,Y=b.y*TS,Wd=b.w*TS,H=b.h*TS,dx=(b.door-b.x)*16,st=b.style||'fach';
+ px(oc,X+2,Y+H,Wd,3,'rgba(0,0,0,.25)');
+ const win=(wx,wy)=>{px(oc,wx-1,wy-1,10,9,'#fff');px(oc,wx,wy,8,7,'#7fc4e8');px(oc,wx,wy,3,2,'#c7ebfb');px(oc,wx+3,wy,1,7,'#fff');px(oc,wx,wy+3,8,1,'#fff')};
+ const door=(c,f)=>{px(oc,X+dx+3,Y+H-14,10,14,f);px(oc,X+dx+4,Y+H-13,8,13,c);px(oc,X+dx+10,Y+H-7,1,1,'#f2b33d')};
+ if(st==='fach'){const rh=Math.round(H*.45),beam='#4a2e1a';b.sy=.45;
+  px(oc,X,Y+rh,Wd,H-rh,b.wall);px(oc,X,Y+rh,Wd,2,beam);px(oc,X,Y+H-2,Wd,2,beam);px(oc,X,Y+rh,2,H-rh,beam);px(oc,X+Wd-2,Y+rh,2,H-rh,beam);
+  px(oc,X,Y+rh+Math.round((H-rh)/2)-1,Wd,2,beam);for(let i=1;i<b.w;i++)px(oc,X+i*16-1,Y+rh,2,H-rh,beam);
+  for(let i=0;i<b.w;i++)if(b.x+i!==b.door)win(X+i*16+4,Y+rh+4);door('#7a4a28',beam);
+  if(b.awning)for(let i=0;i<b.w;i++)if(b.x+i!==b.door)for(let k=0;k<4;k++)px(oc,X+i*16+2+k*3,Y+rh+1,3,3,k%2?'#fff':'#d64545');
+  px(oc,X-2,Y,Wd+4,rh+2,b.roof);for(let r=3;r<rh;r+=3)px(oc,X-2,Y+r,Wd+4,1,'rgba(0,0,0,.18)');px(oc,X-2,Y,Wd+4,2,'rgba(255,255,255,.25)');px(oc,X-2,Y+rh,Wd+4,2,'rgba(0,0,0,.3)');
+  if(b.clock){const cx=X+Wd/2,cy=Y+rh/2;px(oc,cx-5,cy-5,10,10,'#2a1d14');px(oc,cx-4,cy-4,8,8,'#fff');px(oc,cx,cy-3,1,4,'#2a1d14');px(oc,cx,cy,3,1,'#2a1d14')}}
+ if(st==='city'){const rh=12;b.sy=.12;px(oc,X,Y,Wd,H,b.wall);px(oc,X-1,Y,Wd+2,rh,b.roof);px(oc,X-1,Y+rh-2,Wd+2,2,'rgba(0,0,0,.3)');px(oc,X-1,Y,Wd+2,2,'rgba(255,255,255,.3)');
+  for(let row=0;row<(b.h>4?3:2);row++)for(let i=0;i<b.w;i++){const wy=Y+rh+4+row*17;if(b.x+i===b.door&&wy+9>Y+H-15)continue;win(X+i*16+4,wy)}
+  if(b.awning)for(let i=0;i<b.w;i++)for(let k=0;k<4;k++)px(oc,X+i*16+2+k*3,Y+rh+20,3,3,k%2?'#fff':'#d64545');
+  px(oc,X,Y+H-2,Wd,2,'rgba(0,0,0,.2)');door('#5a3a22','#2a1d14');
+  if(b.clock){const cx=X+Wd/2,cy=Y+H-26;px(oc,cx-5,cy-5,10,10,'#2a1d14');px(oc,cx-4,cy-4,8,8,'#fff');px(oc,cx,cy-3,1,4,'#2a1d14');px(oc,cx,cy,3,1,'#2a1d14')}}
+ if(st==='stone'){b.sy=.35;px(oc,X,Y+6,Wd,H-6,'#a7a9ad');for(let r=Y+10;r<Y+H;r+=5)px(oc,X,r,Wd,1,'#8e9094');for(let r=0;r<(H-6)/5;r++)for(let c=(r%2)*6;c<Wd;c+=12)px(oc,X+c,Y+6+r*5,1,5,'#8e9094');
+  for(let c=0;c<Wd;c+=8)px(oc,X+c,Y+2,5,5,'#a7a9ad');
+  [[0],[Wd-22]].forEach(([tx])=>{px(oc,X+tx,Y-10,22,H+10,'#9a9ca1');px(oc,X+tx+2,Y-10,18,2,'#b7b9bd');for(let c=0;c<22;c+=6)px(oc,X+tx+c,Y-14,4,4,'#9a9ca1');px(oc,X+tx+8,Y+4,5,8,'#2a1d14')});
+  px(oc,X+Wd-12,Y-28,1,14,'#4a2e1a');px(oc,X+Wd-11,Y-28,8,5,'#c0392b');
+  px(oc,X+dx-2,Y+H-20,20,20,'#5a5c60');px(oc,X+dx,Y+H-18,16,18,'#3a2516');px(oc,X+dx+7,Y+H-18,2,18,'#2a1d14')}
+ if(st==='wood'){const rh=Math.round(H*.42);b.sy=.42;px(oc,X,Y+rh,Wd,H-rh,b.wall);for(let r=Y+rh+3;r<Y+H;r+=4)px(oc,X,r,Wd,1,'rgba(0,0,0,.2)');
+  for(let i=0;i<b.w;i++)if(b.x+i!==b.door){const wx=X+i*16+4,wy=Y+rh+5;px(oc,wx-3,wy,2,7,'#2f6b4f');px(oc,wx+9,wy,2,7,'#2f6b4f');win(wx,wy)}
+  door('#6b4426','#3a2516');px(oc,X-3,Y,Wd+6,rh+2,b.roof);for(let r=3;r<rh;r+=3)px(oc,X-3,Y+r,Wd+6,1,'rgba(0,0,0,.2)');px(oc,X-3,Y+rh,Wd+6,2,'rgba(0,0,0,.3)');
+  if(b.sign==='Berghütte'){px(oc,X+Wd-14,Y-6,6,8,'#7a5a3a');px(oc,X+Wd-14,Y-6,6,2,'#5a3a22')}}
+});
+
+/* ---------- canvas ---------- */
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+let DW=0,DH=0,Z=4,DPR=1;
+function resize(){DPR=window.devicePixelRatio||1;DW=cv.width=Math.round(innerWidth*DPR);DH=cv.height=Math.round(innerHeight*DPR);Z=Math.max(2,Math.floor(Math.min(DW,DH)/(TS*11)));ctx.imageSmoothingEnabled=false}
+addEventListener('resize',resize);resize();
+function drawChar(sx,sy,s,lk,dir,step){
+ const L=sx-5*s,Tp=sy-15*s,R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(L+x*s),Math.round(Tp+y*s),Math.ceil(w*s),Math.ceil(h*s))};
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(sx,sy,4*s,1.6*s,0,0,7);ctx.fill();
+ const skin='#f2c9a0',a=step?1:0;
+ R(3,12-(a?1:0),2,3,lk.pants);R(5,12-(a?0:1),2,3,lk.pants);R(3,14,2,1,'#2a1d14');R(5,14,2,1,'#2a1d14');
+ R(2,7,6,6,lk.shirt);R(2,12,6,1,'rgba(0,0,0,.2)');
+ if(dir!==1&&dir!==2)R(1,8,1,4,lk.shirt),R(1,11,1,1,skin);
+ if(dir!==1&&dir!==3)R(8,8,1,4,lk.shirt),R(8,11,1,1,skin);
+ R(2,1,6,6,skin);
+ if(dir===3)R(2,1,6,6,lk.hair);else{R(2,1,6,2,lk.hair);if(dir===0)R(2,3,1,2,lk.hair),R(7,3,1,2,lk.hair);if(dir===1)R(6,1,2,5,lk.hair);if(dir===2)R(2,1,2,5,lk.hair)}
+ if(lk.bun)R(4,0,2,1,lk.hair);
+ if(dir===0)R(3,4,1,1,'#2a1d14'),R(6,4,1,1,'#2a1d14'),R(4,6,2,1,'#e0a080');
+ if(dir===1)R(3,4,1,1,'#2a1d14');if(dir===2)R(6,4,1,1,'#2a1d14');
+ const h=lk.hat;
+ if(h==='chef')R(2,-2,6,3,'#fff'),R(3,-3,4,1,'#fff'),R(2,0,6,1,'#ddd');
+ if(h==='cap')R(2,0,6,2,'#1f3a6b'),R(dir===2?1:dir===1?6:2,2,dir===0?6:3,1,'#16294d'),R(4,0,2,1,'#f2b33d');
+ if(h==='straw')R(0,1,10,1,'#c9a54a'),R(2,-1,6,2,'#e2c46b'),R(2,0,6,1,'#a3402f');
+ if(h==='alpine')R(1,1,8,1,'#2f5a2f'),R(2,-1,6,2,'#3f7a3f'),R(7,-2,1,2,'#f2f2f2');
+ if(h==='beret')R(1,0,7,2,'#c0392b'),R(4,-1,1,1,'#c0392b');
+ if(h==='helmet')R(2,0,6,3,'#b7b9bd'),R(2,0,6,1,'#d7d9dd'),dir===0&&R(4,3,2,2,'#9a9ca1');
+}
+function drawAnimal(a,sx,sy,s,t){
+ const R=(x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(sx+x*s),Math.round(sy+y*s),Math.ceil(w*s),Math.ceil(h*s))};
+ ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(sx,sy,6*s,1.6*s,0,0,7);ctx.fill();
+ if(a.k==='cow'){const b=Math.sin(t*2)>0.6?1:0;R(-6,-9,11,6,'#fff');R(-4,-9,3,3,'#2a1d14');R(1,-7,3,3,'#2a1d14');R(-6,-3,2,3,'#fff');R(3,-3,2,3,'#fff');R(5,-11+b,4,5,'#fff');R(5,-8+b,4,2,'#f2a0a8');R(6,-10+b,1,1,'#2a1d14');R(5,-12+b,1,1,'#d8c79f');R(8,-12+b,1,1,'#d8c79f')}
+ else if(a.k==='fox'){const b=Math.sin(t*3)>0?1:0;R(-5,-6,9,4,'#e07a2a');R(-9,-7+b,5,3,'#e07a2a');R(-9,-7+b,2,2,'#fff');R(3,-9,4,4,'#e07a2a');R(3,-10,1,1,'#e07a2a');R(6,-10,1,1,'#e07a2a');R(5,-6,2,1,'#fff');R(5,-8,1,1,'#2a1d14');R(-4,-2,1,2,'#2a1d14');R(2,-2,1,2,'#2a1d14')}
+ else{const b=Math.sin(t*6)>0?1:0;R(-3,-6,6,5,'#fff');R(1,-9+b,3,4,'#fff');R(2,-10+b,1,1,'#e03a3a');R(4,-7+b,1,1,'#f2b33d');R(2,-8+b,1,1,'#2a1d14');R(-2,-1,1,1,'#f2b33d');R(1,-1,1,1,'#f2b33d')}
+}
+
+/* ---------- input ---------- */
+const $=id=>document.getElementById(id);
+const keys={};let joyV={x:0,y:0},joyId=null,joyO=null;
+addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('input,textarea'))return;const k=e.key.toLowerCase();keys[k]=1;if([' ','enter','e'].includes(k)){e.preventDefault();if(dlgOpen)advance();else if(!modalOpen)interact()}if(k==='escape')closeModal();if(k==='m'&&!dlgOpen)modalOpen?closeModal():openMap()});
+addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=0});
+const joy=$('joy'),knob=joy.firstElementChild,hint=$('hint');
+cv.addEventListener('pointerdown',e=>{
+ ensureAudio();if(dlgOpen){advance();return}
+ if(e.clientX<innerWidth*.6&&joyId===null){joyId=e.pointerId;joyO={x:e.clientX,y:e.clientY};joy.style.left=e.clientX+'px';joy.style.top=e.clientY+'px';joy.style.display='block';knob.style.transform='';cv.setPointerCapture(e.pointerId);hint.style.display='none'}
+ else if(nearNPC(1.6))interact();
+});
+cv.addEventListener('pointermove',e=>{if(e.pointerId!==joyId)return;let dx=e.clientX-joyO.x,dy=e.clientY-joyO.y;const d=Math.hypot(dx,dy),m=48;if(d>m){dx*=m/d;dy*=m/d}knob.style.transform=`translate(${dx}px,${dy}px)`;joyV={x:dx/m,y:dy/m}});
+const endJoy=e=>{if(e.pointerId!==joyId)return;joyId=null;joyV={x:0,y:0};joy.style.display='none'};
+cv.addEventListener('pointerup',endJoy);cv.addEventListener('pointercancel',endJoy);
+$('act').onclick=()=>{ensureAudio();if(dlgOpen)advance();else interact()};
+
+/* ---------- audio & speech ---------- */
+let AC=null;function ensureAudio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume()}
+function beep(notes,type='square'){if(!S.sound||!AC)return;let t=AC.currentTime;notes.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.8})}
+const SFX={ok:()=>beep([[660,.08],[880,.12]]),no:()=>beep([[220,.15],[180,.2]],'sawtooth'),pick:()=>beep([[784,.07],[988,.07],[1319,.14]]),stamp:()=>beep([[523,.1],[659,.1],[784,.1],[1047,.25]]),blip:()=>beep([[440,.04]]),tap:()=>beep([[600,.03]])};
+const canSpeak='speechSynthesis' in window;let deVoice=null;
+function pickVoice(){if(!canSpeak)return;const v=speechSynthesis.getVoices();deVoice=v.find(x=>/^de(-|_)DE/i.test(x.lang))||v.find(x=>/^de/i.test(x.lang))||null}
+if(canSpeak){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
+function say(t,force){if(!canSpeak||(!S.sound&&!force))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/…/g,'').replace(/→/g,', ').replace(/[»«]/g,''));u.lang='de-DE';if(deVoice)u.voice=deVoice;u.rate=.88;speechSynthesis.speak(u)}catch(e){}}
+function drawSnd(){$('sndIco').innerHTML='<rect x="1" y="4" width="3" height="4" fill="#2a1d14"/><rect x="4" y="2" width="2" height="8" fill="#2a1d14"/>'+(S.sound?'<rect x="8" y="3" width="1" height="6" fill="#2a1d14"/><rect x="10" y="2" width="1" height="8" fill="#2a1d14"/>':'<rect x="7" y="3" width="1" height="1" fill="#d03f3f"/><rect x="8" y="4" width="1" height="1" fill="#d03f3f"/><rect x="9" y="5" width="1" height="1" fill="#d03f3f"/><rect x="10" y="6" width="1" height="1" fill="#d03f3f"/><rect x="10" y="3" width="1" height="1" fill="#d03f3f"/><rect x="7" y="6" width="1" height="1" fill="#d03f3f"/>')}
+$('bSnd').onclick=()=>{S.sound=!S.sound;if(!S.sound&&canSpeak)speechSynthesis.cancel();drawSnd();save()};
+
+/* ---------- HUD ---------- */
+function curTarget(){
+ const g1=GUARDS[0],g2=GUARDS[1];
+ if(!S.gates.city&&stampsIn('A1')>=g1.need)return g1;
+ if(S.gates.city&&!S.gates.forest&&stampsIn('A2')>=g2.need)return g2;
+ return LESSONS.find(n=>!S.stamps[n.id]&&n.lv===S.region&&regionOpen(n.lv))||LESSONS.find(n=>!S.stamps[n.id]&&regionOpen(n.lv))||null;
+}
+function updHUD(){const t=curTarget();const o=t?t.obj:['Alle Stempel gesammelt! Super!','All stamps collected! Great!'];$('objDe').textContent=o[0];$('objEn').textContent=S.showEn?o[1]:'';$('talerN').textContent=S.taler;$('lvTag').textContent=S.region}
+let toastT=0;function toastHTML(h){const el=$('toast');el.innerHTML=h;el.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>el.classList.remove('show'),3000)}
+const toast=(w,title)=>toastHTML(`<small>${esc(title)}</small><div class="w">${labH(w)}</div><small>${esc(w.en)}</small>`);
+
+/* ---------- dialog ---------- */
+let dlgOpen=false,pages=[],pi=0,talkNPC=null;const dlg=$('dlg');
+function openDlg(n,ps){talkNPC=n;pages=ps;pi=0;dlgOpen=true;dlg.classList.add('open');$('dlgName').textContent=n.name;showPage()}
+function closeDlg(){dlgOpen=false;dlg.classList.remove('open');talkNPC=null;updHUD()}
+const tableH=t=>`<div class="gtw"><table class="gt">${t.map((r,i)=>`<tr>${r.map(c=>i===0?`<th>${esc(c)}</th>`:`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table></div>`;
+function showPage(){
+ const p=pages[pi];$('dlgDe').textContent=p.de;$('dlgEn').textContent=p.en;$('dlgEn').classList.toggle('hide',!S.showEn);
+ const ex=$('dlgExtra');ex.innerHTML='';$('bNext').style.display='';
+ if(p.table)ex.innerHTML=tableH(p.table);
+ if(p.words){ex.innerHTML=`<div class="words">${p.words.map((w,i)=>`<button class="wd" data-i="${i}"><b>${labH(w)}</b><small>${esc(w.en)}</small></button>`).join('')}</div>`;ex.querySelectorAll('.wd').forEach(b=>b.onclick=e=>{e.stopPropagation();say(lab(p.words[b.dataset.i]),1)})}
+ if(p.menu){$('bNext').style.display='none';ex.innerHTML=`<div class="menu">${p.menu.map((m,i)=>`<button class="btn${m[2]?' go':''}" data-i="${i}">${m[0]}</button>`).join('')}</div>`;ex.querySelectorAll('.menu .btn').forEach(b=>b.onclick=e=>{e.stopPropagation();const f=p.menu[b.dataset.i][1];closeDlg();f&&f()})}
+ if(p.ask){$('bNext').style.display='none';ex.innerHTML=`<div class="row" style="margin-bottom:8px"><button class="btn" id="aLater">${p.done?'Tschüss!':'Später'}</button><button class="btn go" id="aQuiz">${p.done?'Üben (practise)':'Quiz starten ▸'}</button></div>`;
+  $('aLater').onclick=e=>{e.stopPropagation();closeDlg()};$('aQuiz').onclick=e=>{e.stopPropagation();const n=talkNPC;closeDlg();startQuiz(buildLessonQuiz(n),n)}}
+ say(p.de);SFX.blip();
+}
+function advance(){const p=pages[pi];if(p&&(p.ask||p.menu))return;pi++;if(pi>=pages.length){const f=pages.onEnd;closeDlg();f&&f()}else showPage()}
+$('bNext').onclick=e=>{e.stopPropagation();advance()};
+$('bSay').onclick=e=>{e.stopPropagation();say(pages[pi].de,1)};
+$('bEn').onclick=e=>{e.stopPropagation();S.showEn=!S.showEn;$('bEn').setAttribute('aria-pressed',S.showEn);$('dlgEn').classList.toggle('hide',!S.showEn);updHUD();save()};
+dlg.addEventListener('pointerdown',e=>{if(e.target.closest('button,.gtw,.words'))return;e.stopPropagation();advance()});
+
+function nearNPC(r){let best=null,bd=r;NPCS.forEach(n=>{const d=Math.hypot(n.x-S.px,n.y-S.py);if(d<bd){bd=d;best=n}});return best}
+function interact(){
+ const n=nearNPC(1.5);if(!n)return;
+ const dx=S.px-n.x,dy=S.py-n.y;n.dir=Math.abs(dx)>Math.abs(dy)?(dx<0?1:2):(dy<0?3:0);
+ if(n.guard)return talkGuard(n);
+ n.words.forEach(w=>S.learned[lab(w)]={de:w.de,en:w.en,art:w.art,pl:w.pl,lv:n.lv});if(n.kind==='g')S.gram[n.id]=1;save();
+ const intro=n.lines.map(l=>({de:l[0],en:l[1]}));
+ if(n.table)intro.push({de:n.topic+' – so geht es:',en:n.topicEn+' – here’s how it works:',table:n.table});
+ if(S.stamps[n.id])openDlg(n,[{de:n.done[0],en:n.done[1]},{de:`Was möchtest du machen? Mein Wortschatz-Paket hat ${n.pack.words.length} Wörter.`,en:`What would you like to do? My vocabulary pack has ${n.pack.words.length} words.`,menu:[[`Wortschatz: ${esc(n.pack.t)} (${packProg(n)}/${n.pack.words.length})${S.packs[n.id]?' ★':''}`,()=>openPack(n),1],['Lektion üben',()=>startQuiz(buildLessonQuiz(n),n)],['Tschüss!',null]]}]);
+ else openDlg(n,[...intro,{de:n.kind==='g'?'Wichtige Wörter dazu. Tippe zum Hören.':'Neue Wörter! Tippe zum Hören.',en:n.kind==='g'?'Key words for this. Tap one to hear it.':'New words! Tap one to hear it.',words:n.words},{de:`Bereit für ein Quiz? (Niveau ${n.lv})`,en:`Ready for a quiz? (Level ${n.lv})`,ask:1}]);
+}
+function talkGuard(g){
+ const have=stampsIn(g.from);
+ if(S.gates[g.guard])return openDlg(g,[{de:`Gute Reise! ${g.place} ist gleich dort drüben.`,en:`Have a good trip! ${g.place} is just over there.`}]);
+ if(have<g.need)return openDlg(g,[{de:`Halt! Hier geht es nach ${g.place}.`,en:`Stop! This is the way to ${g.place}.`},{de:`Du brauchst ${g.need} Stempel aus ${g.fromName}. Du hast erst ${have}.`,en:`You need ${g.need} stamps from ${g.fromName}. You only have ${have}.`},{de:'Komm wieder, wenn du mehr gelernt hast!',en:'Come back when you’ve learned more!'}]);
+ const ps=[{de:`Oh, ${have} Stempel! Dein Deutsch ist schon gut.`,en:`Oh, ${have} stamps! Your German is already good.`},{de:`Bitte sehr – das Tor ist offen. Viel Spaß in ${g.place}!`,en:`There you go – the gate is open. Have fun in ${g.place}!`}];
+ ps.onEnd=()=>{S.gates[g.guard]=1;applyGates();S.taler+=15;save();SFX.stamp();toastHTML(`<small>Tor geöffnet · gate open · +15 Taler</small><div class="w">${esc(g.place)}</div><small>Niveau ${g.to}</small>`);updHUD()};
+ openDlg(g,ps);
+}
+
+/* ---------- mastery & packs ---------- */
+function updM(w,ok){const l=lab(w),v=S.m[l]||0;S.m[l]=ok?Math.min(5,v+1):Math.max(0,v-1)}
+const mOf=w=>S.m[lab(w)]||0;
+const packProg=n=>n.pack.words.filter(w=>mOf(w)>=2).length;
+const pips=v=>`<span class="pips" aria-label="${v} / 5">${[0,1,2,3,4].map(i=>`<i class="${i<v?'on':''}"></i>`).join('')}</span>`;
+function packQuiz(n){const ws=n.pack.words;return shuf(ws.slice()).sort((a,b)=>mOf(a)-mOf(b)).slice(0,8).map(w=>vocabQ(w,n.lv,ws))}
+function reviewQuiz(){const ws=Object.values(S.learned);const prog=ws.filter(w=>{const v=mOf(w);return v>0&&v<5});const pool=(prog.length>=10?prog:ws);return shuf(pool.slice()).sort((a,b)=>mOf(a)-mOf(b)).slice(0,10).map(w=>vocabQ(w,'A2',ws))}
+function openPack(n){
+ n.pack.words.forEach(w=>{const l=lab(w);if(!S.learned[l])S.learned[l]={de:w.de,en:w.en,art:w.art,pl:w.pl,lv:n.lv}});save();
+ const ws=n.pack.words,done=packProg(n);
+ openModal(`<h2>${esc(n.pack.t)}</h2><p class="sub">${esc(n.pack.te)} · ${n.lv} · bei ${esc(n.name)}</p><div class="bar"><i style="width:${done/ws.length*100}%"></i></div><p class="qp" style="margin-bottom:6px">${done} von ${ws.length} Wörtern gelernt${S.packs[n.id]?' · ★ komplett':''}. Ein Wort gilt als gelernt, wenn du es zweimal richtig hattest. Tippe zum Hören.</p><div class="words pk">${ws.map((w,i)=>`<button class="wd" data-i="${i}"><b>${labH(w)}</b><small>${esc(w.en)}</small>${pips(mOf(w))}</button>`).join('')}</div><div class="row"><button class="btn" id="pkClose">Schließen</button><button class="btn go" id="pkTrain">Training · 8 Wörter ▸</button></div>`);
+ mbox.querySelectorAll('.wd').forEach(b=>b.onclick=()=>say(lab(ws[b.dataset.i]),1));
+ $('pkClose').onclick=closeModal;$('pkTrain').onclick=()=>startQuiz(packQuiz(n),null,{pack:n});
+}
+
+/* ---------- quiz ---------- */
+let modalOpen=false;const modal=$('modal'),mbox=$('mbox');
+function openModal(h,cls){mbox.className='panel'+(cls?' '+cls:'');mbox.innerHTML=h;modal.classList.add('open');modalOpen=true;mbox.scrollTop=0}
+function closeModal(){if(!modalOpen||mbox.dataset.lock)return;modal.classList.remove('open');modalOpen=false;updHUD()}
+modal.addEventListener('pointerdown',e=>{if(e.target===modal)closeModal()});
+const exQ=e=>e[0]==='g'?{k:'g',s:e[1],a:e[2],o:e[3].split('|'),en:e[4]}:{k:'o',s:e[1],en:e[2],alt:e[3]?e[3].split('|'):[]};
+function vocabQ(w,lv,pool){const t=['de2en','en2de'];if(w.art&&!w.pl)t.push('art','art');if(canSpeak&&S.sound)t.push('listen');if(lv!=='A1')t.push('en2de');return{k:'v',w,t:t[Math.random()*t.length|0],pool}}
+function buildLessonQuiz(n){
+ const N={A1:5,A2:6,B1:7}[n.lv],exs=shuf(n.ex.map(exQ));
+ const nEx=n.kind==='g'?Math.min(exs.length,N-1):Math.min(exs.length,n.lv==='A1'?1:2);
+ const vs=shuf(n.words.slice()).slice(0,N-nEx).map(w=>vocabQ(w,n.lv,n.words));
+ return shuf([...exs.slice(0,nEx),...vs]);
+}
+let Q=null;
+function startQuiz(qs,npc,opt){Q={npc,qs,i:0,score:0,opt:opt||{}};mbox.dataset.lock='';showQ()}
+function head(){return `<div class="bar"><i style="width:${Q.i/Q.qs.length*100}%"></i></div><p class="qp">${Q.npc?esc(Q.npc.topic)+' · '+Q.npc.lv+' · ':''}Frage ${Q.i+1} von ${Q.qs.length}</p>`}
+const quitRow='<div class="row" style="margin-top:12px"><button class="btn sm" id="qQuit">Abbrechen</button></div>';
+function bindQuit(){$('qQuit').onclick=()=>{delete mbox.dataset.lock;closeModal()}}
+function nextQ(ok){setTimeout(()=>{Q.i++;Q.i<Q.qs.length?showQ():endQuiz()},ok?1000:2000)}
+function showQ(){
+ const q=Q.qs[Q.i];
+ if(q.k==='o')return showOrder(q);
+ let prompt,big,opts,ans,speak,sub='';
+ if(q.k==='g'){prompt='Ergänze · Fill the gap';ans=q.a;opts=shuf([q.a,...q.o]);big=esc(q.s).replace('___','<span class="gap">___</span>');speak=q.s.replace('___',q.a);if(S.showEn)sub=q.en}
+ else{const w=q.w,src=(q.pool&&q.pool.length>=4)?q.pool:ALLW;speak=lab(w);
+  const others=k=>shuf(src.filter(x=>x!==w&&k(x)!==k(w))).filter((x,i,a)=>a.findIndex(y=>k(y)===k(x))===i).slice(0,3).map(k);
+  if(q.t==='de2en'){prompt='Was bedeutet das? · What does it mean?';big=labH(w);ans=w.en;opts=shuf([ans,...others(x=>x.en)])}
+  if(q.t==='en2de'){prompt='Wie sagt man das auf Deutsch? · Say it in German';big=esc(w.en);ans=lab(w);opts=shuf([ans,...others(lab)])}
+  if(q.t==='art'){prompt='der, die oder das?';big='___ '+esc(w.de);ans=w.art;opts=['der','die','das']}
+  if(q.t==='listen'){prompt='Was hörst du? · What do you hear?';big='<button class="btn" id="qPlay">♪ Nochmal hören</button>';ans=lab(w);opts=shuf([ans,...others(lab)])}}
+ openModal(`${head()}<p class="qp">${esc(prompt)}</p><div class="qw${q.k==='g'?' sent':''}">${big}</div>${sub?`<p class="qen">${esc(sub)}</p>`:''}<div class="opts">${opts.map(o=>`<button class="opt" data-v="${esc(o)}">${q.t==='art'?`<span class="${o}">${o}</span>`:esc(o)}</button>`).join('')}</div>${quitRow}`);
+ if(q.t==='listen'){say(speak,1);$('qPlay').onclick=()=>say(speak,1)}
+ bindQuit();let done=false;
+ mbox.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  if(done)return;done=true;const ok=b.dataset.v===ans;
+  mbox.querySelectorAll('.opt').forEach(x=>{if(x.dataset.v===ans)x.classList.add('ok')});
+  if(ok){Q.score++;SFX.ok()}else{b.classList.add('no');SFX.no()}
+  if(q.k==='v')updM(q.w,ok);
+  if(q.k==='g')mbox.querySelector('.gap').textContent=q.a;
+  say(speak);nextQ(ok);
+ });
+}
+function showOrder(q){
+ const clean=s=>s.replace(/[.!?]$/,'');const target=clean(q.s),words=target.split(' ');
+ let chips=shuf(words.map((w,i)=>({w,i})));if(chips.map(c=>c.w).join(' ')===target&&words.length>1)chips.push(chips.shift());
+ const picked=[];
+ openModal(`${head()}<p class="qp">Bilde den Satz · Build the sentence</p><p class="qen big">${esc(q.en)}</p><div class="ans" id="oAns"></div><div class="chips" id="oChips"></div><div class="row" style="margin-top:12px"><button class="btn sm" id="qQuit">Abbrechen</button><button class="btn sm" id="oClr">Löschen</button><button class="btn go" id="oChk" disabled>Prüfen</button></div><p class="qp" id="oRes" style="margin-top:8px"></p>`);
+ bindQuit();
+ const draw=()=>{$('oAns').innerHTML=picked.length?picked.map((c,k)=>`<button class="chip in" data-k="${k}">${esc(c.w)}</button>`).join(''):'<span class="ph">Tippe die Wörter in der richtigen Reihenfolge · tap the words in order</span>';
+  $('oChips').innerHTML=chips.map((c,k)=>`<button class="chip${picked.includes(c)?' used':''}" data-k="${k}" ${picked.includes(c)?'disabled':''}>${esc(c.w)}</button>`).join('');
+  $('oChk').disabled=picked.length!==chips.length;
+  $('oAns').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{picked.splice(+b.dataset.k,1);SFX.tap();draw()});
+  $('oChips').querySelectorAll('.chip').forEach(b=>b.onclick=()=>{picked.push(chips[+b.dataset.k]);SFX.tap();draw()})};
+ draw();$('oClr').onclick=()=>{picked.length=0;draw()};
+ $('oChk').onclick=()=>{const got=picked.map(c=>c.w).join(' ');const ok=[target,...q.alt.map(clean)].includes(got);
+  $('oChk').disabled=true;$('oClr').disabled=true;mbox.querySelectorAll('.chip').forEach(b=>b.disabled=true);
+  $('oAns').classList.add(ok?'ok':'no');$('oRes').innerHTML=ok?'<b>Richtig!</b>':`Richtig wäre: <b>${esc(q.s)}</b>`;
+  if(ok){Q.score++;SFX.ok()}else SFX.no();say(q.s);nextQ(ok)};
+}
+function endQuiz(){
+ if(Q.opt.pack||Q.opt.review)return endTraining();
+ const {score,qs,npc}=Q,n=qs.length,pass=score>=n-1;let earn=0,first=false;
+ if(npc&&pass&&!S.stamps[npc.id]){S.stamps[npc.id]=1;earn={A1:10,A2:15,B1:20}[npc.lv];first=true;SFX.stamp()}
+ else if(npc&&pass)earn=3;else if(!npc)earn=score*2;
+ S.taler+=earn;save();
+ const msg=pass?(score===n?'Perfekt! Ausgezeichnet!':'Sehr gut!'):'Fast! Versuch es noch einmal.';
+ let extra='';
+ if(first){const g=GUARDS.find(g=>g.from===npc.lv);if(g&&!S.gates[g.guard]&&stampsIn(npc.lv)===g.need)extra=`<p style="text-align:center;font-weight:700;margin:0 0 14px">${g.need} Stempel aus ${g.fromName}! Das Tor nach ${g.place} kann sich öffnen. · The gate to ${g.place} can open now.</p>`;
+  if(LESSONS.every(l=>S.stamps[l.id]))extra='<p style="text-align:center;font-weight:700;margin:0 0 14px">Alle 32 Stempel! Du hast Niveau B1 geschafft! · You’ve completed level B1!</p>'}
+ delete mbox.dataset.lock;
+ openModal(`<h2>${esc(msg)}</h2><p class="sub">${score} / ${n} richtig${earn?` · +${earn} Taler`:''}</p>${first?`<div class="stamps" style="grid-template-columns:120px;justify-content:center"><div class="slot done"><div class="stamp">${esc(npc.topic)}<br>${npc.lv} ✓</div></div></div><p style="text-align:center;margin:0 0 14px">Neuer Stempel im Reisepass! · New passport stamp!</p><p style="text-align:center;margin:0 0 14px"><b>Neu freigeschaltet:</b> Wortschatz »${esc(npc.pack.t)}« mit ${npc.pack.words.length} Wörtern · new vocabulary pack unlocked</p>`:''}${extra}<div class="row">${!pass?'<button class="btn" id="eRetry">Nochmal</button>':''}${first?'<button class="btn" id="ePack">Wortschatz lernen</button>':''}<button class="btn go" id="eOk">Weiter ▸</button></div>`);
+ $('eOk').onclick=closeModal;if($('ePack'))$('ePack').onclick=()=>openPack(npc);if($('eRetry'))$('eRetry').onclick=()=>startQuiz(npc?buildLessonQuiz(npc):shuf(qs.slice()),npc);
+}
+
+function endTraining(){
+ const {score,qs,opt}=Q,n=opt.pack;let earn=score,star=false;
+ if(n&&!S.packs[n.id]&&packProg(n)===n.pack.words.length){S.packs[n.id]=1;earn+=25;star=true;SFX.stamp()}
+ S.taler+=earn;save();delete mbox.dataset.lock;
+ const info=n?`<div class="bar"><i style="width:${packProg(n)/n.pack.words.length*100}%"></i></div><p class="qp" style="margin-bottom:12px">${esc(n.pack.t)}: ${packProg(n)} von ${n.pack.words.length} Wörtern gelernt</p>`:'';
+ openModal(`<h2>${star?'★ Wortschatz komplett!':score===qs.length?'Perfekt!':score>=qs.length/2?'Gut gemacht!':'Weiter üben!'}</h2><p class="sub">${score} / ${qs.length} richtig · +${earn} Taler</p>${info}${star?`<p style="text-align:center;font-weight:700;margin:0 0 14px">Du kennst alle Wörter aus »${esc(n.pack.t)}«! · You know every word in this pack!</p>`:''}<div class="row">${n?'<button class="btn" id="tList">Wortliste</button>':''}<button class="btn" id="tDone">Fertig</button><button class="btn go" id="tMore">Weiter trainieren ▸</button></div>`);
+ $('tDone').onclick=closeModal;if($('tList'))$('tList').onclick=()=>openPack(n);
+ $('tMore').onclick=()=>n?startQuiz(packQuiz(n),null,{pack:n}):startQuiz(reviewQuiz(),null,{review:1});
+}
+
+/* ---------- book ---------- */
+let bkTab='w',bkLv='all',bkQ='';
+function openBook(){
+ const ws=Object.values(S.learned).map(w=>({...w,lv:w.lv||LV_OF[lab(w)]||'A1'})).sort((a,b)=>a.de.localeCompare(b.de,'de'));
+ const gs=LESSONS.filter(n=>n.kind==='g'&&(S.gram[n.id]||S.stamps[n.id]));
+ const chip=(v,l)=>`<button class="fchip${bkLv===v?' on':''}" data-lv="${v}">${l}</button>`;
+ openModal(`<h2>Wörterbuch</h2><div class="tabs"><button class="tab${bkTab==='w'?' on':''}" data-t="w">Wörter · ${ws.length}</button><button class="tab${bkTab==='g'?' on':''}" data-t="g">Grammatik · ${gs.length}</button><button class="tab${bkTab==='p'?' on':''}" data-t="p">Pakete · ${Object.keys(S.packs).length}/${LESSONS.length}</button></div><div id="bkBody"></div><div class="row"><button class="btn" id="bkClose">Schließen</button><button class="btn go" id="bkPrac"></button></div>`);
+ const body=$('bkBody'),prac=$('bkPrac');
+ const render=()=>{
+  if(bkTab==='w'){
+   const list=ws.filter(w=>(bkLv==='all'||w.lv===bkLv)&&(!bkQ||(w.de+' '+w.en).toLowerCase().includes(bkQ.toLowerCase())));
+   body.innerHTML=`<div class="fbar">${chip('all','Alle')}${chip('A1','A1')}${chip('A2','A2')}${chip('B1','B1')}<input id="bkQ" type="search" placeholder="Suchen · search" value="${esc(bkQ)}" aria-label="Suchen"></div><div class="gend"><span class="der">der · masc.</span><span class="die">die · fem.</span><span class="das">das · neut.</span></div>${list.length?`<div class="list">${list.map((w,i)=>`<button class="li" data-i="${i}"><b>${labH(w)}</b><span>${esc(w.en)} <em>${w.lv}</em></span></button>`).join('')}</div>`:`<div class="empty">${ws.length?'Keine Treffer · no matches':'Noch leer. Sprich mit Leuten im Dorf! · Talk to villagers to fill it.'}</div>`}`;
+   body.querySelectorAll('.li').forEach(b=>b.onclick=()=>say(lab(list[b.dataset.i]),1));
+   body.querySelectorAll('.fchip').forEach(b=>b.onclick=()=>{bkLv=b.dataset.lv;render()});
+   const inp=$('bkQ');inp.oninput=()=>{bkQ=inp.value;const pos=inp.selectionStart;render();const n=$('bkQ');n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}};
+   const pool=list.length>=4?list:ws;prac.textContent='Wörter üben (+2 Taler pro Wort)';prac.style.display=pool.length>=4?'':'none';
+   prac.onclick=()=>startQuiz(shuf(pool.slice()).slice(0,6).map(w=>vocabQ(w,'A2',pool)),null,{review:1});
+  }else if(bkTab==='p'){
+   const pk=lv=>`<h3 class="lvh">${lv} · ${LV_N[lv]}</h3>`+LESSONS.filter(n=>n.lv===lv).map(n=>{const N=n.pack.words.length,d=packProg(n),open=S.stamps[n.id];return `<div class="pkrow${open?'':' lock'}"><div class="pkt"><b>${esc(n.pack.t)}${S.packs[n.id]?' ★':''}</b><span>${open?`${d} / ${N} gelernt`:`${N} Wörter · erst die Lektion bei ${esc(n.name)} bestehen`}</span><div class="bar sm"><i style="width:${d/N*100}%"></i></div></div>${open?`<button class="btn sm" data-id="${n.id}">Lernen</button>`:''}</div>`}).join('');
+   body.innerHTML=`<p class="qp" style="margin-bottom:6px">${TOTAL_W} Wörter im Spiel · words in the game. Jede Lektion schaltet ein Paket frei · each lesson unlocks a pack.</p>${pk('A1')}${pk('A2')}${pk('B1')}`;
+   body.querySelectorAll('.pkrow .btn').forEach(b=>b.onclick=()=>openPack(LESSONS.find(n=>n.id===b.dataset.id)));
+   prac.textContent='Wiederholen · 10 Wörter';prac.style.display=Object.keys(S.learned).length>=4?'':'none';prac.onclick=()=>startQuiz(reviewQuiz(),null,{review:1});
+  }else{
+   body.innerHTML=gs.length?gs.map(n=>`<details class="gr"><summary><b>${esc(n.topic)}</b> <span>${esc(n.topicEn)} · ${n.lv}</span></summary>${tableH(n.table)}</details>`).join(''):'<div class="empty">Noch keine Grammatik. Opa Karl am Platz erklärt dir das erste Thema. · No grammar yet. Grandpa Karl in the square explains the first topic.</div>';
+   const done=LESSONS.filter(n=>n.ex.length&&(S.stamps[n.id]||S.gram[n.id]));prac.textContent='Grammatik üben (+2 Taler pro Frage)';prac.style.display=done.length?'':'none';
+   prac.onclick=()=>startQuiz(shuf(done.flatMap(n=>n.ex.map(exQ))).slice(0,6),null);
+  }
+ };
+ mbox.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{bkTab=b.dataset.t;mbox.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));render()});
+ $('bkClose').onclick=closeModal;render();
+}
+
+/* ---------- passport ---------- */
+function openPass(){
+ const tot=Object.keys(S.stamps).filter(id=>LESSONS.some(l=>l.id===id)).length;
+ const sec=lv=>{const ls=LESSONS.filter(l=>l.lv===lv),open=regionOpen(lv);return `<h3 class="lvh">${lv} · ${LV_N[lv]} <span>${stampsIn(lv)} / ${ls.length}${open?'':' · gesperrt (locked)'}</span></h3><div class="stamps">${ls.map(p=>S.stamps[p.id]?`<div class="slot done"><div class="stamp">${esc(p.topic)}<br>✓</div>${S.packs[p.id]?'<span class="star">★</span>':''}</div>`:`<div class="slot${open?'':' lock'}"><div><b>${esc(p.topic)}</b><br><small>${esc(p.topicEn)}${p.kind==='g'?' · Grammatik':''}</small></div></div>`).join('')}</div>`};
+ openModal(`<h2>Reisepass</h2><p class="sub">${tot} von ${LESSONS.length} Stempeln · ★ ${Object.keys(S.packs).length} Pakete komplett · Wortkarten ${Object.keys(S.picked).length} / ${CARDS.length}</p>${sec('A1')}${sec('A2')}${sec('B1')}<p class="qp" style="margin:6px 0">Spielstand sichern · Back up your progress</p><div class="row" style="justify-content:flex-start;margin-bottom:8px">${CAN_FILE?'<button class="btn sm go" id="psFile">In Datei speichern · Save to file</button><label class="btn sm" for="psPick">Datei laden · Load file</label><input type="file" id="psPick" accept=".json,application/json" hidden>':''}<button class="btn sm" id="psExp">Code kopieren · Copy save code</button><button class="btn sm" id="psImp">Code laden · Load code</button></div><p class="qp" id="psFMsg" style="margin:0 0 8px">Automatisch gespeichert · saved automatically${S.savedAt?` · letzte Sicherung · last backup: ${esc(new Date(S.savedAt).toLocaleString('de-CH'))}`:''}</p><div id="psBox"></div><div class="row"><button class="btn sm" id="psReset">Neu beginnen</button><button class="btn go" id="psClose">Schließen</button></div>`);
+ $('psClose').onclick=closeModal;
+ $('psReset').onclick=()=>{const b=$('psReset');if(b.dataset.c){try{localStorage.removeItem(KEY);localStorage.removeItem(KEY1)}catch(e){}noSave=true;location.reload()}else{b.dataset.c=1;b.textContent='Sicher? Alles löschen'}};
+ const box=$('psBox'),ta='width:100%;min-height:90px;font:14px/1.3 monospace;border:2px solid #2a1d14;border-radius:6px;padding:8px;margin-bottom:8px;user-select:text;-webkit-user-select:text';
+ const loadObj=j=>{if(!j||typeof j.stamps!=='object'||typeof j.learned!=='object')throw 0;S=Object.assign(S,j,{v:2});S.gates=S.gates||{};S.gram=S.gram||{};S.m=S.m||{};S.packs=S.packs||{};save();noSave=true;location.reload()};
+ if(CAN_FILE){
+  $('psFile').onclick=async()=>{S.savedAt=Date.now();save();const d=new Date(),name=`wortreise-${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}.json`;
+   const file=new File([JSON.stringify(S)],name,{type:'application/json'}),msg=$('psFMsg');
+   try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:'Wortreise Spielstand'});msg.textContent='Gespeichert! Wähle »In Dateien sichern« · choose "Save to Files".';return}}catch(e){if(e&&e.name==='AbortError'){msg.textContent='Abgebrochen · cancelled';return}}
+   const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);msg.textContent='Gespeichert als '+name+' · saved';};
+  $('psPick').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{loadObj(JSON.parse(r.result))}catch(err){$('psFMsg').textContent='Ungültige Datei · invalid file'}};r.readAsText(f)};
+ }
+ $('psExp').onclick=()=>{save();const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));box.innerHTML=`<textarea id="psCode" readonly style="${ta}"></textarea><p class="qp" id="psMsg" style="margin:0 0 10px"></p>`;$('psCode').value=code;$('psCode').select();
+  const m=$('psMsg');try{navigator.clipboard.writeText(code).then(()=>m.textContent='Kopiert! Paste it into Notes or a message to keep it safe.',()=>m.textContent='Select the code above and copy it, then keep it in Notes.')}catch(e){m.textContent='Select the code above and copy it, then keep it in Notes.'}};
+ $('psImp').onclick=()=>{box.innerHTML=`<textarea id="psIn" placeholder="Code hier einfügen · paste code here" style="${ta}"></textarea><div class="row" style="margin-bottom:10px"><span class="qp" id="psErr" style="flex:1"></span><button class="btn sm go" id="psLoad">Laden</button></div>`;
+  $('psLoad').onclick=()=>{try{loadObj(JSON.parse(decodeURIComponent(escape(atob($('psIn').value.trim())))))}catch(e){$('psErr').textContent='Ungültiger Code · invalid code'}}};
+}
+
+/* ---------- map ---------- */
+function openMap(){
+ openModal(`<h2>Karte</h2><p class="sub">Du bist in ${LV_N[S.region]} (${S.region}). Gold: dein nächstes Ziel · gold: your next goal</p><div class="mapw"><canvas id="mapCv"></canvas></div><div class="legend"><span><i style="background:#e4574a"></i>Du · you</span><span><i style="background:#f2b33d"></i>Ziel · goal</span><span><i style="background:#fff"></i>Lektion · lesson</span></div><div class="row"><button class="btn go" id="mpClose">Schließen</button></div>`,'wide');
+ const c=$('mapCv'),w=c.parentElement.clientWidth,sc=w/off.width;c.width=Math.round(off.width*sc*DPR);c.height=Math.round(off.height*sc*DPR);c.style.width=w+'px';c.style.height=Math.round(off.height*sc)+'px';
+ const m=c.getContext('2d'),k=sc*DPR*TS;m.imageSmoothingEnabled=true;m.drawImage(off,0,0,c.width,c.height);
+ const lock=(x0,y0,x1,y1,txt)=>{m.fillStyle='rgba(20,22,28,.62)';m.fillRect(x0*k,y0*k,(x1-x0)*k,(y1-y0)*k);m.fillStyle='#fbf3dc';m.font=`600 ${Math.round(14*DPR)}px "Pixelify Sans",sans-serif`;m.textAlign='center';m.fillText(txt,(x0+x1)/2*k,(y0+y1)/2*k)};
+ if(!S.gates.city)lock(40,0,80,28,'Neustadt · A2 · gesperrt');if(!S.gates.forest)lock(0,29,80,60,'Falkenwald · B1 · gesperrt');
+ m.font=`700 ${Math.round(13*DPR)}px "Pixelify Sans",sans-serif`;m.textAlign='center';
+ [['Kleindorf',20,1.4,1],['Neustadt',58,1.4,S.gates.city],['Falkenwald',40,31.6,S.gates.forest]].forEach(([t,x,y,o])=>{if(!o)return;m.lineWidth=4*DPR;m.strokeStyle='#2a1d14';m.strokeText(t,x*k,y*k);m.fillStyle='#fbf3dc';m.fillText(t,x*k,y*k)});
+ const dot=(x,y,col,r)=>{m.beginPath();m.arc(x*k,y*k,r*DPR,0,7);m.fillStyle=col;m.fill();m.lineWidth=2*DPR;m.strokeStyle='#2a1d14';m.stroke()};
+ const tg=curTarget();LESSONS.forEach(n=>{if(!S.stamps[n.id]&&regionOpen(n.lv)&&n!==tg)dot(n.x,n.y-.5,'#fff',4)});
+ if(tg)dot(tg.x,tg.y-.5,'#f2b33d',7);dot(S.px,S.py-.5,'#e4574a',6);
+ $('mpClose').onclick=closeModal;
+}
+$('bBook').onclick=openBook;$('bPass').onclick=openPass;$('bMap').onclick=openMap;
+
+function titleScreen(){
+ mbox.dataset.lock='';
+ openModal(`<h2 class="title">Wortreise</h2><p class="sub" style="font-size:17px">Deutsch lernen, Schritt für Schritt – von A1 bis B1.<br>Explore three regions, meet 32 teachers, learn over 1,700 words and the key grammar, and collect stamps in your passport.</p><div class="list" style="font-size:15px"><div class="li"><b>A1 Kleindorf</b><span>village · basics</span></div><div class="li"><b>A2 Neustadt</b><span>city · everyday life, cases</span></div><div class="li"><b>B1 Falkenwald</b><span>forest &amp; mountains · past tense, clauses</span></div><div class="li"><b>Steuerung</b><span>drag to walk · A to talk · M for map</span></div></div><div class="row">${hasSave?'<button class="btn" id="tNew">Neu beginnen</button>':''}<button class="btn go" id="tGo">${hasSave?'Weiterspielen ▸':'Spiel starten ▸'}</button></div>`);
+ $('tGo').onclick=()=>{ensureAudio();delete mbox.dataset.lock;closeModal();say(hasSave?'Willkommen zurück!':'Willkommen in Kleindorf!')};
+ if($('tNew'))$('tNew').onclick=()=>{const b=$('tNew');if(b.dataset.c){try{localStorage.removeItem(KEY);localStorage.removeItem(KEY1)}catch(e){}noSave=true;location.reload()}else{b.dataset.c=1;b.textContent='Sicher? Alles löschen'}};
+}
+
+/* ---------- loop ---------- */
+const blocked=(x,y)=>{for(const [ox,oy] of [[-.3,-.3],[.3,-.3],[-.3,0],[.3,0]]){const tx=Math.floor(x+ox),ty=Math.floor(y+oy);if(tx<0||ty<0||tx>=MW||ty>=MH||solid[ty][tx])return true}for(const n of NPCS)if(Math.hypot(n.x-x,n.y-y)<.6)return true;for(const a of ANIMALS)if(Math.hypot(a.x-x,a.y-y)<.7)return true;return false};
+let last=performance.now(),walkT=0,step=0,time=0,saveT=0;
+function frame(now){
+ const dt=Math.min(.05,(now-last)/1000);last=now;time+=dt;
+ let vx=joyV.x,vy=joyV.y;
+ if(keys.arrowleft||keys.a)vx=-1;if(keys.arrowright||keys.d)vx=1;if(keys.arrowup||keys.w)vy=-1;if(keys.arrowdown||keys.s)vy=1;
+ const m=Math.hypot(vx,vy);let moving=false;
+ if(m>.2&&!dlgOpen&&!modalOpen){const sp=4.6*dt*Math.min(1,m)/m;const nx=S.px+vx*sp,ny=S.py+vy*sp;if(!blocked(nx,S.py))S.px=nx;if(!blocked(S.px,ny))S.py=ny;S.dir=Math.abs(vx)>Math.abs(vy)?(vx<0?1:2):(vy<0?3:0);moving=true;walkT+=dt;if(walkT>.14){walkT=0;step^=1}saveT+=dt;if(saveT>2){saveT=0;save()}}
+ else step=0;
+ const rg=regionAt(S.px|0,S.py|0);if(rg!==S.region){S.region=rg;save();updHUD();toastHTML(`<small>Willkommen in · welcome to</small><div class="w">${LV_N[rg]}</div><small>Niveau ${rg}</small>`)}
+ CARDS.forEach((c,i)=>{if(!S.picked[i]&&Math.hypot(c.x-S.px,c.y-S.py+.3)<.7){S.picked[i]=1;S.learned[lab(c.w)]={...c.w,lv:c.lv};S.taler+=2;save();SFX.pick();toast(c.w,'Neue Wortkarte! +2 Taler');say(lab(c.w));updHUD()}});
+ const near=nearNPC(1.5);$('act').classList.toggle('on',!!near||dlgOpen);$('act').textContent=dlgOpen?'▸':near?'Sprechen':'A';
+ NPCS.forEach(n=>{if(n!==talkNPC&&Math.random()<.004)n.dir=[0,0,1,2][Math.random()*4|0]});
+
+ const TZ=TS*Z;let cx=S.px*TZ-DW/2,cy=(S.py-.5)*TZ-DH/2;
+ cx=Math.max(0,Math.min(MW*TZ-DW,cx));cy=Math.max(0,Math.min(MH*TZ-DH,cy));cx=Math.round(cx/Z)*Z;cy=Math.round(cy/Z)*Z;
+ ctx.fillStyle='#1f5e34';ctx.fillRect(0,0,DW,DH);
+ ctx.drawImage(off,cx/Z,cy/Z,Math.ceil(DW/Z)+1,Math.ceil(DH/Z)+1,0,0,(Math.ceil(DW/Z)+1)*Z,(Math.ceil(DH/Z)+1)*Z);
+ const x0=Math.max(0,cx/TZ|0),x1=Math.min(MW-1,(cx+DW)/TZ|0),y0=Math.max(0,cy/TZ|0),y1=Math.min(MH-1,(cy+DH)/TZ|0);
+ ctx.fillStyle='rgba(255,255,255,.7)';
+ for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)if(tile[y][x]===WA){const ph=(time*1.5+x*.7+y*.37)%3;if(ph<.5)ctx.fillRect(x*TZ-cx+((x*7+y*3)%10+2)*Z,y*TZ-cy+((y*5)%12+2)*Z+ph*4*Z,3*Z,Z)}
+ {const fx=(FOUNT.x+1)*TZ-cx,fy=(FOUNT.y+.7)*TZ-cy;if(fx>-TZ*3&&fx<DW+TZ*3&&fy>-TZ*3&&fy<DH+TZ*3)for(let i=0;i<6;i++){const p=(time*1.2+i/6)%1,ang=i*1.05;ctx.fillStyle=`rgba(200,235,255,${1-p})`;ctx.fillRect(fx+Math.cos(ang)*p*7*Z,fy-Math.sin(p*3.14)*9*Z,2*Z,2*Z)}}
+ // gates
+ for(const k in GATES)if(!S.gates[k]){const pts=GATES[k];pts.forEach(([gx,gy],i)=>{const X=gx*TZ-cx,Y=gy*TZ-cy;if(X<-TZ||X>DW||Y<-TZ||Y>DH)return;ctx.fillStyle='#4a2e1a';const vert=k==='city';if(vert){ctx.fillRect(X+6*Z,Y,4*Z,TZ);for(let s=0;s<4;s++){ctx.fillStyle=s%2?'#fff':'#d03f3f';ctx.fillRect(X+5*Z,Y+s*4*Z,6*Z,4*Z)}}else{ctx.fillRect(X,Y+6*Z,TZ,4*Z);for(let s=0;s<4;s++){ctx.fillStyle=s%2?'#fff':'#d03f3f';ctx.fillRect(X+s*4*Z,Y+5*Z,4*Z,6*Z)}}})}
+ CARDS.forEach((c,i)=>{if(S.picked[i])return;const sx=c.x*TZ-cx,sy=c.y*TZ-cy-(2+Math.sin(time*3+i)*2)*Z;if(sx<-TZ||sx>DW+TZ||sy<-TZ||sy>DH+TZ)return;ctx.fillStyle='rgba(0,0,0,.2)';ctx.fillRect(sx-4*Z,c.y*TZ-cy+2*Z,8*Z,2*Z);ctx.fillStyle='#2a1d14';ctx.fillRect(sx-5*Z,sy-7*Z,10*Z,12*Z);ctx.fillStyle='#fbf3dc';ctx.fillRect(sx-4*Z,sy-6*Z,8*Z,10*Z);ctx.fillStyle=c.w.art==='der'?'#2f6fcf':c.w.art==='die'?'#d03f3f':'#2e9a4f';ctx.fillRect(sx-3*Z,sy-5*Z,6*Z,2*Z);ctx.fillRect(sx-3*Z,sy-2*Z,4*Z,Z);ctx.fillRect(sx-3*Z,sy,5*Z,Z);const g=(Math.sin(time*4+i)+1)/2;ctx.fillStyle=`rgba(255,240,150,${g*.8})`;ctx.fillRect(sx+4*Z,sy-9*Z,Z,Z)});
+ const vis=(x,y)=>{const sx=x*TZ-cx,sy=y*TZ-cy;return sx>-TZ*2&&sx<DW+TZ*2&&sy>-TZ*2&&sy<DH+TZ*2};
+ const actors=[...NPCS.filter(n=>vis(n.x,n.y)).map(n=>({y:n.y,f:()=>drawChar(n.x*TZ-cx,n.y*TZ-cy,Z,n.look,n.dir,0)})),...ANIMALS.filter(a=>vis(a.x,a.y)).map(a=>({y:a.y,f:()=>drawAnimal(a,a.x*TZ-cx,a.y*TZ-cy,Z,time)})),{y:S.py,f:()=>drawChar(S.px*TZ-cx,S.py*TZ-cy,Z,{hair:'#3a2a1a',shirt:'#3c78c8',pants:'#2f3a5c'},S.dir,moving?step:0)}];
+ actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
+ const tgt=curTarget();
+ const mark=(n,big)=>{if(!vis(n.x,n.y))return;const sx=n.x*TZ-cx,sy=n.y*TZ-cy-(20+Math.abs(Math.sin(time*4))*3)*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-3*Z,sy-5*Z,6*Z,8*Z);ctx.fillStyle=big?'#f2b33d':'#fff';ctx.fillRect(sx-2*Z,sy-4*Z,4*Z,6*Z);ctx.fillStyle='#2a1d14';ctx.fillRect(sx-.5*Z,sy-3*Z,Z,2.5*Z);ctx.fillRect(sx-.5*Z,sy+.5*Z,Z,Z)};
+ LESSONS.forEach(n=>{if(!S.stamps[n.id]&&regionOpen(n.lv))mark(n,n===tgt)});GUARDS.forEach(g=>{if(g===tgt)mark(g,1)});
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`600 ${Math.round(6*Z)}px "Pixelify Sans",sans-serif`;
+ BLD.forEach(b=>{const sx=(b.x+b.w/2)*TZ-cx,sy=(b.y+b.h*(b.sy||.45)+.05)*TZ-cy;if(sx<-TZ*8||sx>DW+TZ*8||sy<-TZ*3||sy>DH+TZ*3)return;const w=ctx.measureText(b.sign).width+8*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-w/2-Z,sy-5*Z,w+2*Z,10*Z);ctx.fillStyle='#fbf3dc';ctx.fillRect(sx-w/2,sy-4*Z,w,8*Z);ctx.fillStyle='#2a1d14';ctx.fillText(b.sign,sx,sy+.5*Z)});
+ if(tgt){const tx=tgt.x*TZ-cx,ty=(tgt.y-1)*TZ-cy,mg=34*DPR;if(tx<0||ty<0||tx>DW||ty>DH){const ax=Math.max(mg,Math.min(DW-mg,tx)),ay=Math.max(mg+60*DPR,Math.min(DH-mg-110*DPR,ty)),an=Math.atan2(ty-ay,tx-ax);ctx.save();ctx.translate(ax,ay);ctx.rotate(an);const s=DPR*(1+.12*Math.sin(time*6));ctx.fillStyle='#2a1d14';ctx.beginPath();ctx.moveTo(18*s,0);ctx.lineTo(-10*s,-14*s);ctx.lineTo(-10*s,14*s);ctx.fill();ctx.fillStyle='#f2b33d';ctx.beginPath();ctx.moveTo(13*s,0);ctx.lineTo(-7*s,-9*s);ctx.lineTo(-7*s,9*s);ctx.fill();ctx.restore()}}
+ requestAnimationFrame(frame);
+}
+$('bEn').setAttribute('aria-pressed',S.showEn);
+addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+S.region=regionAt(S.px|0,S.py|0);
+drawSnd();updHUD();requestAnimationFrame(frame);titleScreen();
+if(!matchMedia('(pointer:coarse)').matches)hint.textContent='Pfeiltasten/WASD · Leertaste zum Sprechen · M für Karte';
+
+}
+</script>
+<script>if('serviceWorker' in navigator){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))}</script>
+</body>
+</html>
