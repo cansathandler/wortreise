@@ -1,4 +1,4 @@
-const CACHE='wortreise-2.1';
+const CACHE='wortreise-2.2';
 const FILES=['./','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-maskable-512.png',
  'pixelify-sans-latin-400-normal.woff2','pixelify-sans-latin-600-normal.woff2','pixelify-sans-latin-700-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});

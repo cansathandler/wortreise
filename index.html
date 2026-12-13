@@ -23,7 +23,7 @@
    LAYOUT: game fills screen; objective top-left, tools top-right, joystick and A button at bottom */
 :root{--ink:#2a1d14;--paper:#fbf3dc;--paper2:#f1e4bf;--wood:#6b4426;--gold:#f2b33d;--der:#2f6fcf;--die:#d03f3f;--das:#2e9a4f;--sat:env(safe-area-inset-top,0px);--sab:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#14161c;color:var(--ink);font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#14161c;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .panel{background:var(--paper);border:3px solid var(--ink);border-radius:10px;box-shadow:0 4px 0 rgba(0,0,0,.35),inset 0 -3px 0 var(--paper2)}
@@ -151,7 +151,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .fbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
 .fchip{min-height:40px;padding:4px 12px;border:2px solid var(--ink);border-radius:20px;background:#fff;font-weight:600;font-size:14px}
 .fchip.on{background:var(--gold)}
-.fbar input{flex:1 1 140px;min-height:40px;font:16px "Pixelify Sans",system-ui,sans-serif;border:2px solid var(--ink);border-radius:8px;padding:4px 10px;background:#fff;user-select:text;-webkit-user-select:text}
+.fbar input{flex:1 1 140px;min-height:40px;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;border:2px solid var(--ink);border-radius:8px;padding:4px 10px;background:#fff;user-select:text;-webkit-user-select:text}
 .li em{font-style:normal;font-size:12px;background:var(--paper2);border-radius:4px;padding:0 4px;margin-left:4px}
 .gr{border:2px solid var(--ink);border-radius:8px;background:#fff;margin-bottom:8px;padding:6px 10px}
 .gr summary{cursor:pointer;min-height:36px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.gr summary span{opacity:.65;font-size:14px}
@@ -161,6 +161,10 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .mapw{border:3px solid var(--ink);border-radius:8px;overflow:hidden;margin-bottom:8px;line-height:0}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin-bottom:12px}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid var(--ink);margin-right:5px;vertical-align:-1px}
 @media (max-height:700px){.tb{width:42px;height:42px}#tools{gap:6px}}
+</style>
+<style id="pixfont">
+.title,#mbox h2,#dlg .who,.lvtag,.stamp,#act,#toast .w{font-family:"Pixelify Sans",-apple-system,BlinkMacSystemFont,sans-serif}
+#objDe{letter-spacing:-.01em}
 </style>
 <style id="packcss">
 .pips{display:flex;gap:2px;margin-top:4px}.pips i{width:10px;height:6px;border:1px solid var(--ink);border-radius:2px;background:#fff}.pips i.on{background:#5fb54a}
