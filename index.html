@@ -174,6 +174,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .pkrow.lock{opacity:.55}.pkt{flex:1}.pkt b{display:block}.pkt span{font-size:13px;opacity:.7}
 .bar.sm{height:7px;margin:4px 0 0}
 .tab{font-size:14px;padding:4px 6px;line-height:1.15}
+.li.vc.on{background:#e3f5da;border-color:#2e7a3f}
 .slot{position:relative}.star{position:absolute;right:6px;top:4px;color:#d9a020;font-size:20px;text-shadow:0 1px 0 #2a1d14}
 </style>
 <script>
@@ -644,11 +645,25 @@ let AC=null;function ensureAudio(){if(!AC){try{AC=new(window.AudioContext||windo
 function beep(notes,type='square'){if(!S.sound||!AC)return;let t=AC.currentTime;notes.forEach(([f,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+d);t+=d*.8})}
 const SFX={ok:()=>beep([[660,.08],[880,.12]]),no:()=>beep([[220,.15],[180,.2]],'sawtooth'),pick:()=>beep([[784,.07],[988,.07],[1319,.14]]),stamp:()=>beep([[523,.1],[659,.1],[784,.1],[1047,.25]]),blip:()=>beep([[440,.04]]),tap:()=>beep([[600,.03]])};
 const canSpeak='speechSynthesis' in window;let deVoice=null;
-function pickVoice(){if(!canSpeak)return;const v=speechSynthesis.getVoices();deVoice=v.find(x=>/^de(-|_)DE/i.test(x.lang))||v.find(x=>/^de/i.test(x.lang))||null}
+const BAD_V=/eloquence|compact|novelty|\b(eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+function vScore(v){const n=v.name+' '+(v.voiceURI||'');let s=0;if(/^de(-|_)DE/i.test(v.lang))s+=10;if(/premium/i.test(n))s+=100;if(/enhanced|erweitert|verbessert|neural|natural/i.test(n))s+=80;if(/siri/i.test(n))s+=60;if(/google/i.test(n))s+=40;if(BAD_V.test(n))s-=60;return s}
+const vTag=v=>{const n=v.name+' '+(v.voiceURI||'');return /premium/i.test(n)?'Premium':/enhanced|erweitert|verbessert|neural|natural/i.test(n)?'Enhanced':/siri/i.test(n)?'Siri':/compact/i.test(n)?'Kompakt (einfach)':BAD_V.test(n)?'Effekt':'Standard'};
+function deVoices(){return canSpeak?speechSynthesis.getVoices().filter(x=>/^de/i.test(x.lang)).sort((a,b)=>vScore(b)-vScore(a)):[]}
+function pickVoice(){const vs=deVoices();deVoice=vs.find(v=>v.voiceURI===S.voice)||vs[0]||null}
 if(canSpeak){pickVoice();speechSynthesis.onvoiceschanged=pickVoice}
-function say(t,force){if(!canSpeak||(!S.sound&&!force))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/…/g,'').replace(/→/g,', ').replace(/[»«]/g,''));u.lang='de-DE';if(deVoice)u.voice=deVoice;u.rate=.88;speechSynthesis.speak(u)}catch(e){}}
+function say(t,force){if(!canSpeak||(!S.sound&&!force))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/…/g,'').replace(/→/g,', ').replace(/[»«]/g,''));u.lang='de-DE';if(deVoice)u.voice=deVoice;u.rate=S.rate||.88;speechSynthesis.speak(u)}catch(e){}}
 function drawSnd(){$('sndIco').innerHTML='<rect x="1" y="4" width="3" height="4" fill="#2a1d14"/><rect x="4" y="2" width="2" height="8" fill="#2a1d14"/>'+(S.sound?'<rect x="8" y="3" width="1" height="6" fill="#2a1d14"/><rect x="10" y="2" width="1" height="8" fill="#2a1d14"/>':'<rect x="7" y="3" width="1" height="1" fill="#d03f3f"/><rect x="8" y="4" width="1" height="1" fill="#d03f3f"/><rect x="9" y="5" width="1" height="1" fill="#d03f3f"/><rect x="10" y="6" width="1" height="1" fill="#d03f3f"/><rect x="10" y="3" width="1" height="1" fill="#d03f3f"/><rect x="7" y="6" width="1" height="1" fill="#d03f3f"/>')}
-$('bSnd').onclick=()=>{S.sound=!S.sound;if(!S.sound&&canSpeak)speechSynthesis.cancel();drawSnd();save()};
+const SAMPLE='Hallo! Ich heiße Anna. Willkommen in Kleindorf.';
+function openSound(){
+ pickVoice();const vs=deVoices(),rate=S.rate||.88;
+ const rb=(v,l)=>`<button class="fchip${Math.abs(rate-v)<.01?' on':''}" data-r="${v}">${l}</button>`;
+ openModal(`<h2>Ton und Stimme</h2><p class="sub">Sound and voice</p><div class="row" style="justify-content:flex-start;margin-bottom:12px"><button class="btn${S.sound?' go':''}" id="sOn">${S.sound?'Ton an · sound on':'Ton aus · sound off'}</button></div><h3 class="lvh">Tempo · speed</h3><div class="fbar">${rb(.7,'Langsam')}${rb(.88,'Normal')}${rb(1,'Schnell')}</div><h3 class="lvh">Stimme · voice</h3>${vs.length?`<div class="list">${vs.map((v,i)=>`<button class="li vc${deVoice&&v.voiceURI===deVoice.voiceURI?' on':''}" data-i="${i}"><b>${esc(v.name)}</b><span>${vTag(v)} · ${esc(v.lang)}${deVoice&&v.voiceURI===deVoice.voiceURI?' ✓':''}</span></button>`).join('')}</div>`:'<div class="empty">Keine deutsche Stimme gefunden · no German voice found on this device</div>'}<p class="qp" style="margin:0 0 6px"><b>Natürlichere Stimme auf dem iPhone:</b> Einstellungen → Bedienungshilfen → Gesprochene Inhalte → Stimmen → Deutsch → eine Stimme mit »Erweitert« oder »Premium« laden. Danach hier auswählen.</p><p class="qp" style="margin:0 0 14px">For a more natural voice on iPhone: Settings → Accessibility → Spoken Content → Voices → German → download an "Enhanced" or "Premium" voice, then pick it here. 設定 → アクセシビリティ → 読み上げコンテンツ → 声 → ドイツ語</p><div class="row"><button class="btn" id="sTest">♪ Test</button><button class="btn go" id="sClose">Fertig</button></div>`);
+ $('sOn').onclick=()=>{S.sound=!S.sound;if(!S.sound&&canSpeak)speechSynthesis.cancel();drawSnd();save();openSound()};
+ mbox.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{S.rate=+b.dataset.r;save();say(SAMPLE,1);openSound()});
+ mbox.querySelectorAll('.vc').forEach(b=>b.onclick=()=>{const v=vs[+b.dataset.i];S.voice=v.voiceURI;deVoice=v;save();say(SAMPLE,1);openSound()});
+ $('sTest').onclick=()=>say(SAMPLE,1);$('sClose').onclick=closeModal;
+}
+$('bSnd').onclick=()=>{ensureAudio();openSound()};
 
 /* ---------- HUD ---------- */
 function curTarget(){
