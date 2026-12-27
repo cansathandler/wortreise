@@ -1,5 +1,5 @@
-const CACHE='wortreise-2.5';
-const AUDIO_CACHE='wortreise-audio-1';
+const CACHE='wortreise-4.0';
+const AUDIO_CACHE='wortreise-audio-4';
 const FILES=['./','index.html','manifest.webmanifest','apple-touch-icon.png','icon-192.png','icon-512.png','icon-maskable-512.png',
  'pixelify-sans-latin-400-normal.woff2','pixelify-sans-latin-600-normal.woff2','pixelify-sans-latin-700-normal.woff2'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
