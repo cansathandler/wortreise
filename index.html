@@ -47,6 +47,13 @@ b.hl{color:#b5482f}.gap.filled{color:#2e9a4f;border-bottom-color:#2e9a4f}
 .exr{display:block;width:100%;font-size:13px;opacity:.75;margin-top:2px;text-align:left}.toast .tex{display:block;margin-top:4px;font-size:13px;opacity:.85}
 .li:has(.exr){flex-wrap:wrap}
 .exr b.hl,.exs b.hl,.tex b.hl{font-size:inherit;font-weight:700;display:inline}
+.wplay{display:flex;gap:8px;justify-content:center;margin:6px 0 12px}
+.win{width:100%;box-sizing:border-box;font:inherit;font-size:18px;line-height:1.35;padding:10px 12px;border:3px solid var(--ink);border-radius:8px;background:#fff;color:inherit;resize:none}
+.uml{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 4px}.ukey{min-width:40px;min-height:40px;border:2px solid var(--ink);border-radius:6px;background:var(--paper2);font:inherit;font-size:18px;font-weight:600;color:inherit}
+.whint{min-height:1.2em;margin:4px 0 8px;font-size:16px;letter-spacing:.5px;opacity:.8}
+.wres{border:3px solid var(--ink);border-radius:8px;padding:10px 12px;margin:0 0 10px;background:#fff}.wres.ok{background:#e6f5e6}.wres.no{background:#fbe9e6}
+.wres b{display:block;margin-bottom:4px}.wl{margin:6px 0 0;font-size:16px;line-height:1.45}.wl small{opacity:.65;font-size:12px}.wl.en{font-size:13px;opacity:.7}
+.wok{color:#1f7a3a}.wbad{color:#c0392b;text-decoration:underline;text-decoration-thickness:2px}
 </style>
 </head>
 <body>
@@ -185,7 +192,8 @@ const WORD_COUNT=ALLW.length;
 /* ----- saved state (v3 starts fresh) ----- */
 const KEY='wortreise-v3';
 const DEFAULT={v:3,mapv:0,px:-1,py:-1,dir:0,zone:'A1',taler:0,
- done:{},      // helper id -> lesson passed
+ done:{},
+ wr:{},        // chapter id -> best writing scores {d,t}      // helper id -> lesson passed
  intro:{},     // chapter id -> host told the story
  seen:{},      // word label -> {de,en,art,pl,lv}: words the learner has opened
  m:{},         // word label -> mastery 0..5 (learned at 2)
@@ -285,7 +293,7 @@ const FEAT={anna:'fountain',opa:'pond',tom:'park',lisa:'garden',jonas:'pond',gre
 const ROOFS=['#b5482f','#3b4d6b','#7a3e7a','#2f6b4f','#9a2f2f','#c23b3b','#7a4fa0','#2f7fa8','#3b3b4a','#8a3a2a','#4a5a3a','#5a3a2a','#2c4f8c','#4a3a5a','#a0522d'];
 const WALLS={fach:['#f3e2b8','#e9dcc4','#f1e6cf','#f6e9c9','#ead6a8'],city:['#f2efe8','#f0e1ec','#eef5f8','#e9d9b0','#e8e4d8','#efe3c8','#e6e8ec','#fbeef3'],wood:['#c89a62','#b07a45','#c9a77a','#a8743f'],stone:['#a7a9ad']};
 const CLOCK=['Kirche','Uhrmacher','Rathaus','Hauptbahnhof','Bahnhof'],AWN=['Café','Eisdiele','Restaurant','Pizzeria','Friseur','Café Debatte','Teehaus','Bäckerei','Kiosk','Bioladen'];
-const BLD=[],PROPS=[],FOUNTS=[],ANIMALS=[],CARDS=[],HELPERS=[],WALKERS=[],DIST=[];
+const SCRIBES=[],BLD=[],PROPS=[],FOUNTS=[],ANIMALS=[],CARDS=[],HELPERS=[],WALKERS=[],DIST=[];
 const NOSOLID=['mushroom'];
 function addB(x,y,w,h,sign,style){
  const b={x,y,w,h,door:x+(w>>1),sign,style,roof:pick(ROOFS),wall:pick(WALLS[style])};
@@ -339,6 +347,7 @@ function fillDistrict(d,di){
  c.helpers=hs.map((h,i)=>{const p=person(lv),s=spots[i]||[d.cx+i-4,d.cy+2.7];return Object.assign(h,p,{id:c.id+'-'+(h.kind==='word'?'w'+h.k:h.kind),ch:c,x:s[0],y:s[1]})});
  c.wordHelpers=c.helpers.filter(h=>h.kind==='word');
  HELPERS.push(...c.helpers);
+ {const s=spots[c.helpers.length]||[d.cx-2,d.cy+2.7];SCRIBES.push(Object.assign(person(lv),{kind:'scribe',id:c.id+'-scribe',ch:c,x:s[0],y:s[1]}));SCRIBES[SCRIBES.length-1].lk.hat='beret'}
  /* props, trees, flowers inside the clearing */
  const nearSpot=(x,y,r)=>taken.some(([px,py])=>Math.hypot(px-(x+.5),py-(y+.6))<r);
  const freeTile=(x,y)=>mine(x,y)&&tile[y][x]===base&&!keep[y][x]&&open8(x,y)&&![[1,0],[-1,0],[0,1],[0,-1]].some(([a,b])=>inb(x+a,y+b)&&keep[y+b][x+a])&&!nearSpot(x,y,1.8);
@@ -353,7 +362,7 @@ function fillDistrict(d,di){
  nouns.forEach((w,k)=>{for(let t=0;t<300;t++){const [x,y]=rndTile();if(okPlace(x,y)&&!nearSpot(x,y,1.4)&&!CARDS.some(o=>Math.hypot(o.x-x,o.y-y)<3)){CARDS.push({x:x+.5,y:y+.6,w,id:c.id+':'+k});break}}});
  const pet=lv==='A1'?['cat','dog','hen']:lv==='A2'?['dog','cat']:['deer','fox'];
  for(let i=0,t=0;i<(lv==='B1'?2:1)&&t<300;t++){const [x,y]=rndTile();if(okPlace(x,y)&&!nearSpot(x,y,2)){ANIMALS.push({x:x+.5,y:y+.7,k:pick(pet)});i++}}
- for(let i=0;i<2;i++){let s=spots[c.helpers.length+i];if(s&&blk(Math.floor(s[0]),Math.floor(s[1]-.05)))s=null;for(let t=0;!s&&t<400;t++){const [x,y]=rndTile();if(okPlace(x,y))s=[x+.5,y+.6]}s=s||[d.cx+2,d.cy+2.7];
+ for(let i=0;i<2;i++){let s=spots[c.helpers.length+1+i];if(s&&blk(Math.floor(s[0]),Math.floor(s[1]-.05)))s=null;for(let t=0;!s&&t<400;t++){const [x,y]=rndTile();if(okPlace(x,y))s=[x+.5,y+.6]}s=s||[d.cx+2,d.cy+2.7];
   const p=person(lv);WALKERS.push(Object.assign(p,{kind:'walk',id:c.id+'-walk'+i,ch:c,x:s[0],y:s[1],hx:s[0],hy:s[1],box:[x0,y0,x0+CW-1,y0+CHT-1],tx:0,ty:0,wait:rnd()*3}))}
 }
 function feature(kind,fx,fy,lv){ // a 12×8 tile area
@@ -554,9 +563,10 @@ addEventListener('pointerdown',unlockAudio,{once:false,capture:true});
 async function loadAudio(){if(audioState!=='idle')return;audioState='loading';
  try{const idx=await (await fetch('audio-index.json')).json();for(let g=0;g<idx.n;g++){const r=await fetch(`audio-${String(g).padStart(2,'0')}.json`);if(!r.ok)throw 0;Object.assign(AUDIO,await r.json());audioPct=Math.round((g+1)/idx.n*100);const el=document.getElementById('aiPct');if(el)el.textContent=audioPct+'%'}audioState='ready'}catch(e){audioState='none'}
  const el=document.getElementById('aiPct');if(el)el.textContent=audioState==='ready'?'bereit · ready':'nicht verfügbar · not available'}
-const aiRate=()=>({0.7:.8,0.88:1,1:1.15})[S.rate||.88]||1;
+let SLOW=false;
+const aiRate=()=>SLOW?.72:({0.7:.8,0.88:1,1:1.15})[S.rate||.88]||1;
 function playAI(t){const b=AUDIO[t.trim()];if(!b||S.voiceMode==='device')return false;try{if(canSpeak)speechSynthesis.cancel();AUD.pause();AUD.src='data:audio/mpeg;base64,'+b;AUD.playbackRate=aiRate();const p=AUD.play();if(p&&p.catch)p.catch(()=>{});return true}catch(e){return false}}
-function say(t,force){if((S.sound||force)&&playAI(t))return;if(!canSpeak||(!S.sound&&!force))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/…/g,'').replace(/→/g,', ').replace(/[»«]/g,''));pickVoice();if(deVoice){u.voice=deVoice;u.lang=deVoice.lang}else u.lang='de-DE';u.rate=S.rate||.88;speechSynthesis.speak(u)}catch(e){}}
+function say(t,force){if((S.sound||force)&&playAI(t))return;if(!canSpeak||(!S.sound&&!force))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/…/g,'').replace(/→/g,', ').replace(/[»«]/g,''));pickVoice();if(deVoice){u.voice=deVoice;u.lang=deVoice.lang}else u.lang='de-DE';u.rate=SLOW?.6:(S.rate||.88);speechSynthesis.speak(u)}catch(e){}}
 function drawSnd(){$('sndIco').innerHTML='<rect x="1" y="4" width="3" height="4" fill="#2a1d14"/><rect x="4" y="2" width="2" height="8" fill="#2a1d14"/>'+(S.sound?'<rect x="8" y="3" width="1" height="6" fill="#2a1d14"/><rect x="10" y="2" width="1" height="8" fill="#2a1d14"/>':'<rect x="7" y="3" width="1" height="1" fill="#d03f3f"/><rect x="8" y="4" width="1" height="1" fill="#d03f3f"/><rect x="9" y="5" width="1" height="1" fill="#d03f3f"/><rect x="10" y="6" width="1" height="1" fill="#d03f3f"/><rect x="10" y="3" width="1" height="1" fill="#d03f3f"/><rect x="7" y="6" width="1" height="1" fill="#d03f3f"/>')}
 const SAMPLE='Hallo! Ich heiße Anna. Willkommen in Kleindorf.';
 function openSound(){
@@ -623,7 +633,7 @@ const quitRow='<div class="row" style="margin-top:12px"><button class="btn sm" i
 function bindQuit(){$('qQuit').onclick=()=>{lock(false);closeModal()}}
 function nextQ(ok){setTimeout(()=>{Q.i++;Q.i<Q.qs.length?showQ():(lock(false),Q.done(Q.score,Q.qs.length,Q.wrong))},ok?1000:2000)}
 function showQ(){
- const q=Q.qs[Q.i];if(q.k==='o')return showOrder(q);
+ const q=Q.qs[Q.i];if(q.k==='o')return showOrder(q);if(q.k==='w')return showWrite(q);
  let prompt,big,opts,ans,speak,sub='',sent=false;
  if(q.k==='g'){prompt='Ergänze · Fill the gap';ans=q.a;opts=shuf([q.a,...q.o]);big=esc(q.s).replace('___','<span class="gap">___</span>');speak=q.s.replace('___',q.a);sent=true;if(S.showEn)sub=q.en}
  else if(q.k==='c'){prompt='Welcher Satz ist richtig? · Which sentence is correct?';ans=q.a;opts=shuf([q.a,...q.o]);big=esc(q.en);speak=q.a;sent=true}
@@ -668,6 +678,77 @@ function showOrder(q){
   $('oChk').disabled=true;$('oClr').disabled=true;mbox.querySelectorAll('.chip').forEach(b=>b.disabled=true);
   $('oAns').classList.add(ok?'ok':'no');$('oRes').innerHTML=ok?'<b>Richtig!</b>':`Richtig wäre · correct: <b>${esc(q.s)}</b>`;
   if(ok){Q.score++;SFX.ok()}else SFX.no();say(q.s);nextQ(ok)};
+}
+
+/* ===== write.js — listening & writing practice =====
+   dictation: hear an example sentence, type it · translation: English sentence → type the German
+   used by the scribe in every district and by the Lernzentrum (Wiederholen) */
+const WNORM=s=>s.toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss').replace(/[.,!?;:"„“”‚‘'’()«»…–—\-]/g,' ').replace(/\s+/g,' ').trim();
+const WCASE=s=>s.replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/Ä/g,'Ae').replace(/Ö/g,'Oe').replace(/Ü/g,'Ue').replace(/ß/g,'ss').replace(/[.,!?;:"„“”‚‘'’()«»…–—\-]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+/* which words of the model sentence did the learner get? (LCS on normalised tokens) */
+function wordDiff(model,input){
+ const mt=model.split(/\s+/).filter(Boolean),it=input.split(/\s+/).filter(Boolean),mn=mt.map(WNORM),inn=it.map(WNORM);
+ const L=Array.from({length:mt.length+1},()=>new Array(it.length+1).fill(0));
+ for(let i=mt.length-1;i>=0;i--)for(let j=it.length-1;j>=0;j--)L[i][j]=mn[i]&&mn[i]===inn[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ const okM=new Array(mt.length).fill(false),okI=new Array(it.length).fill(false);let i=0,j=0;
+ while(i<mt.length&&j<it.length){if(mn[i]&&mn[i]===inn[j]){okM[i]=okI[j]=true;i++;j++}else if(L[i+1][j]>=L[i][j+1])i++;else j++}
+ mt.forEach((t,k)=>{if(!mn[k])okM[k]=true});
+ return{m:mt.map((t,k)=>`<span class="${okM[k]?'wok':'wbad'}">${esc(t)}</span>`).join(' '),i:it.map((t,k)=>`<span class="${okI[k]?'wok':'wbad'}">${esc(t)}</span>`).join(' ')}
+}
+function writeQ(w,mode){return{k:'w',w,mode}}
+function advanceQ(){Q.i++;Q.i<Q.qs.length?showQ():(lock(false),Q.done(Q.score,Q.qs.length,Q.wrong))}
+function showWrite(q){
+ const w=q.w,target=exPlain(w),dict=q.mode==='dict',words=target.split(/\s+/);let tips=0,checked=false;
+ openModal(`${qHead()}<p class="qp">${dict?'Hör zu und schreib den Satz · Listen and write the sentence':'Übersetze ins Deutsche · Translate into German'}</p>
+ ${dict?'<div class="wplay"><button class="btn go" id="wPlay">♪ Anhören</button><button class="btn" id="wSlow">Langsam</button></div>':`<div class="qw sent">${esc(w.exEn)}</div>`}
+ <textarea id="wIn" class="win" rows="2" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" placeholder="Schreib hier … · type here"></textarea>
+ <div class="uml">${['ä','ö','ü','ß','Ä','Ö','Ü'].map(c=>`<button class="ukey" data-c="${c}">${c}</button>`).join('')}</div>
+ <p class="whint" id="wHint"></p><div id="wRes"></div>
+ <div class="row" id="wBtns"><button class="btn" id="wTip">Tipp</button><button class="btn go" id="wCheck">Prüfen ✓</button></div>${quitRow}`);
+ bindQuit();const inp=$('wIn');
+ if(dict){const play=slow=>{SLOW=slow;say(target,1);SLOW=false};$('wPlay').onclick=()=>play(false);$('wSlow').onclick=()=>play(true);setTimeout(()=>play(false),250)}
+ else setTimeout(()=>{try{inp.focus()}catch(e){}},200);
+ mbox.querySelectorAll('.ukey').forEach(b=>{b.onpointerdown=e=>e.preventDefault();b.onclick=()=>{if(checked)return;const s=inp.selectionStart??inp.value.length,e2=inp.selectionEnd??s;inp.value=inp.value.slice(0,s)+b.dataset.c+inp.value.slice(e2);inp.selectionStart=inp.selectionEnd=s+1;inp.focus()}});
+ $('wTip').onclick=()=>{if(checked)return;tips=Math.min(words.length,tips+1);$('wHint').textContent=words.map((t,k)=>k<tips?t:t.replace(/[A-Za-zÄÖÜäöüß]/g,(c,i)=>i===0?c:'_')).join(' ')};
+ const finish=(ok,note)=>{
+  checked=true;inp.readOnly=true;
+  if(ok){Q.score++;SFX.ok()}else{SFX.no();Q.wrong.push(w)}
+  updM(w,ok);save();say(target,1);
+  const d=wordDiff(target,inp.value);
+  $('wRes').innerHTML=`<div class="wres ${ok?'ok':'no'}"><b>${ok?(note||'Richtig!'):'Noch nicht ganz · not quite'}</b>
+   <p class="wl"><small>Richtig ist · correct:</small><br>${d.m}</p>${inp.value.trim()&&!(ok&&!note)?`<p class="wl"><small>Deine Antwort · yours:</small><br>${d.i}</p>`:''}<p class="wl en">${esc(w.exEn)}</p></div>`;
+  $('wBtns').innerHTML=`${!ok&&!dict?'<button class="btn" id="wSelf">Meine stimmt auch</button>':''}<button class="btn go" id="wNext">Weiter ▸</button>`;
+  $('wNext').onclick=advanceQ;if($('wSelf'))$('wSelf').onclick=()=>{Q.score++;Q.wrong.pop();updM(w,true);save();advanceQ()};
+  setTimeout(()=>{try{$('wNext').focus()}catch(e){}},50);
+ };
+ $('wCheck').onclick=()=>{
+  if(checked)return;const a=WNORM(inp.value),b=WNORM(target);if(!a){inp.focus();return}
+  if(a===b){finish(true,WCASE(inp.value)!==WCASE(target)?'Richtig! Achte auf Groß- und Kleinschreibung. · mind capital letters':tips?'Richtig – mit Tipp':'')}
+  else if(lev(a,b)<=Math.max(1,Math.floor(b.length*.06)))finish(true,'Fast richtig – ein kleiner Tippfehler · a small typo');
+  else finish(false);
+ };
+ inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!checked)$('wCheck').click()}};
+}
+/* a session of 5 sentences */
+function writeSession(words,mode,title,onDone){
+ const pool=words.filter(w=>w.ex);if(!pool.length)return;
+ const qs=weakest(shuf(pool.slice()),Math.min(5,pool.length)).map(w=>writeQ(w,mode));
+ runQuiz(qs,title,(score,n)=>onDone(score,n));
+}
+function writeResult(score,n,again,back){
+ const earn=score*2;S.taler+=earn;save();updHUD();
+ openModal(`<h2>${score===n?'Perfekt!':score>=n*.6?'Gut gemacht!':'Weiter üben!'}</h2><p class="sub">${score} / ${n} richtig · +${earn} Taler</p><div class="row"><button class="btn" id="wrBack">Zurück</button><button class="btn go" id="wrAgain">Nochmal ▸</button></div>`);
+ $('wrBack').onclick=back;$('wrAgain').onclick=again;
+}
+/* the scribe: one per district, optional */
+const L_SCRIBE=[['Hör gut zu und schreib mit!','Listen carefully and write along!'],['Möchtest du schreiben üben?','Would you like to practise writing?'],['Lesen, hören, schreiben – so lernt man am besten.','Reading, listening, writing – that’s the best way to learn.']];
+function talkScribe(s){
+ const c=s.ch;if(!levelOpen(c.lv))return;meetChapter(c);
+ const l=L_SCRIBE[[...s.id].reduce((a,ch)=>a+ch.charCodeAt(0),0)%L_SCRIBE.length],best=S.wr[c.id]||{};
+ const dict=()=>writeSession(c.words,'dict',`${s.name} · Diktat`,(sc,n)=>{best.d=Math.max(best.d||0,sc);S.wr[c.id]=best;writeResult(sc,n,dict,closeModal)});
+ const tr=()=>writeSession(c.words,'tr',`${s.name} · Übersetzen`,(sc,n)=>{best.t=Math.max(best.t||0,sc);S.wr[c.id]=best;writeResult(sc,n,tr,closeModal)});
+ openDlg(s,[{de:l[0],en:`${l[1]} · Kapitel ${c.n}: ${c.theme[1]}`,menu:[['Hören & Schreiben ▸',dict,1],['Englisch → Deutsch ▸',tr,1],['Später',null]]}]);
 }
 
 /* ===== chapter.js — one chapter = Words → Grammar → Test ===== */
@@ -873,7 +954,11 @@ function learnReview(body){
  body.innerHTML=`<div class="rule"><p><b>Wiederholen hält dein Deutsch frisch.</b></p><p class="en">Review keeps your German fresh: words you know least come first, grammar mixes every chapter you have visited.</p></div>
  <div class="chrow"><div class="t"><b>Wörter wiederholen · 10</b><span>${seen.length} Wörter gesehen · ${seen.filter(w=>mOf(w)>=2).length} gelernt · ${seen.filter(w=>mOf(w)>=5).length} sicher</span></div><button class="btn sm go" id="rvW" ${seen.length>=4?'':'disabled'}>Start</button></div>
  <div class="chrow"><div class="t"><b>Grammatik mischen · 8</b><span>aus ${gch.length} Kapiteln · from ${gch.length} chapters</span></div><button class="btn sm go" id="rvG" ${gch.length?'':'disabled'}>Start</button></div>
+ <div class="chrow"><div class="t"><b>Hören & Schreiben · 5</b><span>Diktat mit deinen Wörtern · dictation with your words</span></div><button class="btn sm go" id="rvD" ${seen.length>=5?'':'disabled'}>Start</button></div>
+ <div class="chrow"><div class="t"><b>Englisch → Deutsch · 5</b><span>Sätze übersetzen und schreiben · translate and type sentences</span></div><button class="btn sm go" id="rvT" ${seen.length>=5?'':'disabled'}>Start</button></div>
  <div class="row"><button class="btn go" data-close>Schließen</button></div>`;
+ const wAgain=m=>()=>writeSession(seen,m,m==='dict'?'Hören & Schreiben':'Englisch → Deutsch',(sc,n)=>writeResult(sc,n,wAgain(m),()=>openLearn('r')));
+ $('rvD').onclick=wAgain('dict');$('rvT').onclick=wAgain('tr');
  $('rvW').onclick=()=>runQuiz(weakest(inProg.length>=10?inProg:seen,10).map(w=>vocabQ(w,seen)),'Wörter wiederholen',reviewDone);
  $('rvG').onclick=()=>runQuiz(shuf(gch.flatMap(c=>c.grammar.ex)).slice(0,8).map(exQ),'Grammatik mischen',reviewDone);
  body.querySelector('[data-close]').onclick=closeModal;
@@ -924,8 +1009,8 @@ function openMap(lv){
 }
 
 /* ===== main.js — goals, talking, gates, title screen, game loop ===== */
-const PEOPLE=[...CH,...HELPERS,...WALKERS,...GUARDS];
-const PEOPLE_N=CH.length+HELPERS.length+WALKERS.length;
+const PEOPLE=[...CH,...HELPERS,...SCRIBES,...WALKERS,...GUARDS];
+const PEOPLE_N=CH.length+HELPERS.length+SCRIBES.length+WALKERS.length;
 /* the next step inside a chapter: host intro → word helpers → grammar → test */
 function nextStep(c){
  if(!S.intro[c.id])return{who:c,obj:[`Kapitel ${c.n}: Sprich mit ${c.name}.`,`Chapter ${c.n}: talk to ${c.name}.`]};
@@ -949,6 +1034,7 @@ function interact(){
  if(n.kind==='guard')return talkGuard(n);
  if(n.kind==='host')return talkHost(n);
  if(n.kind==='walk')return talkWalker(n);
+ if(n.kind==='scribe')return talkScribe(n);
  talkHelper(n);
 }
 function talkGuard(g){
@@ -1030,11 +1116,12 @@ function frame(now){
  actors.push({y:S.py,f:()=>drawChar(S.px*TZ-cx,S.py*TZ-cy,Z,{hair:'#3a2a1a',shirt:'#3c78c8',pants:'#2f3a5c'},S.dir,moving?step:0)});
  actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
  const tgt=curTarget().who,cc=curChapter();
- const mark=(n,big)=>{if(!vis(n.x,n.y))return;const sx=n.x*TZ-cx,sy=n.y*TZ-cy-(20+Math.abs(Math.sin(time*4))*3)*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-3*Z,sy-5*Z,6*Z,8*Z);ctx.fillStyle=big?'#f2b33d':'#fff';ctx.fillRect(sx-2*Z,sy-4*Z,4*Z,6*Z);ctx.fillStyle='#2a1d14';ctx.fillRect(sx-.5*Z,sy-3*Z,Z,2.5*Z);ctx.fillRect(sx-.5*Z,sy+.5*Z,Z,Z)};
+ const mark=(n,big,col)=>{if(!vis(n.x,n.y))return;const sx=n.x*TZ-cx,sy=n.y*TZ-cy-(20+Math.abs(Math.sin(time*4))*3)*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-3*Z,sy-5*Z,6*Z,8*Z);ctx.fillStyle=col||(big?'#f2b33d':'#fff');ctx.fillRect(sx-2*Z,sy-4*Z,4*Z,6*Z);ctx.fillStyle='#2a1d14';ctx.fillRect(sx-.5*Z,sy-3*Z,Z,2.5*Z);ctx.fillRect(sx-.5*Z,sy+.5*Z,Z,Z)};
  const tick=n=>{if(!vis(n.x,n.y))return;const sx=n.x*TZ-cx,sy=n.y*TZ-cy-19*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-3*Z,sy-3*Z,7*Z,6*Z);ctx.fillStyle='#2e9a4f';ctx.fillRect(sx-2*Z,sy,Z,Z);ctx.fillRect(sx-Z,sy+Z,Z,Z);ctx.fillRect(sx,sy,Z,Z);ctx.fillRect(sx+Z,sy-Z,Z,Z);ctx.fillRect(sx+2*Z,sy-2*Z,Z,Z)};
  for(const c of CH){if(!levelOpen(c.lv)||!vis(c.x,c.y+6))continue;
   if(!S.stamps[c.id]&&c!==tgt)mark(c,0);
   if(c===cc||S.intro[c.id])for(const h of c.helpers){if(S.done[h.id])tick(h);else if(h!==tgt)mark(h,0)}}
+ for(const s of SCRIBES)if(S.met[s.ch.id]&&levelOpen(s.ch.lv)&&vis(s.x,s.y)){const sx=s.x*TZ-cx,sy=s.y*TZ-cy-21*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-4*Z,sy-4*Z,8*Z,8*Z);ctx.fillStyle='#7fc4e8';ctx.fillRect(sx-3*Z,sy-3*Z,6*Z,6*Z);ctx.fillStyle='#2a1d14';ctx.fillRect(sx-2*Z,sy+Z,4*Z,Z);ctx.fillRect(sx+Z,sy-2*Z,Z,3*Z);ctx.fillRect(sx,sy-Z,Z,Z)}
  if(tgt)mark(tgt,1);
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`600 ${Math.round(6*Z)}px "Pixelify Sans",sans-serif`;
  for(const b of BLD){if(!b.sign)continue;const sx=(b.x+b.w/2)*TZ-cx,sy=(b.y+b.h*(b.sy||.45)+.05)*TZ-cy;if(sx<-TZ*8||sx>DW+TZ*8||sy<-TZ*3||sy>DH+TZ*3)continue;const w=ctx.measureText(b.sign).width+8*Z;ctx.fillStyle='#2a1d14';ctx.fillRect(sx-w/2-Z,sy-5*Z,w+2*Z,10*Z);ctx.fillStyle='#fbf3dc';ctx.fillRect(sx-w/2,sy-4*Z,w,8*Z);ctx.fillStyle='#2a1d14';ctx.fillText(b.sign,sx,sy+.5*Z)}
